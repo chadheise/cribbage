@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   boardStyle: 'spiral',
   screenMode: 'auto',
   theme: 'system',
-  progressFill: false,
+  progressFill: true,
   haptics: true,
   cribMarker: false,
 };

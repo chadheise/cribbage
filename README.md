@@ -22,7 +22,8 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - Auto-rotate.
   - Portrait or landscape lock.
   - Tabletop: for a phone lying flat between players. With 2 players, the other player's controls face them from the top. With 3, the other two sit at the left and right edges.
-- **Optional settings:** progress fill (colours each lane as the score grows) and a crib marker (tap it to pass the crib).
+- **Progress fill** (on by default): colours each lane as the score grows.
+- **Optional crib marker:** tap it to pass the crib.
 - **Light, dark or system theme.**
 - **Winning:**
   - The game ends at 121, with skunk (under 91) and double-skunk (under 61) callouts.
