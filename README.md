@@ -19,8 +19,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - "29": a curvy track shaped like the numerals 29.
 - **One surface, made for the table:** the app runs in landscape with the phone lying flat between players. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them. Player 1 is at the bottom and the others face them from across the table.
-  - The spiral and street boards use the long edges: the second player, or the second and third, sit across the top.
-  - The nearly square "29" board seats players at the short edges instead, so the board can be bigger.
+  - The app uses whichever edges leave the biggest board. The long spiral always uses the long edges, with the second player, or the second and third, across the top. The nearly square "29", and the street board with 3 players, seat players at the short edges instead.
 - **Progress fill** (on by default): colours each lane as the score grows.
 - **Optional crib marker:** tap it to pass the crib.
 - **Light, dark or system theme.**
