@@ -22,6 +22,8 @@ export interface ScreenLayout {
 /** Control cluster footprints at size 1, in points. */
 export const CLUSTER = {
   row: { w: 296, h: 66 },
+  /** The all-players score card shown at every seat. */
+  scoreboard: { w: 64 },
   tools: { long: 92, short: 44 },
   gap: 10,
 };
@@ -47,11 +49,12 @@ interface Candidate {
 }
 
 function candidates(W: number, H: number, n: number, s: number): Candidate[] {
-  const { row, tools, gap } = CLUSTER;
+  const { row, scoreboard, tools, gap } = CLUSTER;
+  const card = scoreboard.w * s + gap; // every seat also shows the score card
   const rowW = (count: number, withTools: boolean) =>
-    count * row.w * s + (withTools ? tools.long * s : 0) + (count + (withTools ? 1 : 0) - 1) * gap;
+    count * row.w * s + card + (withTools ? tools.long * s : 0) + (count + (withTools ? 1 : 0) - 1) * gap;
   const strip = row.h * s + gap;
-  const seatLength = row.w * s;
+  const seatLength = row.w * s + card;
   const none: number[] = [];
   const across = n === 3 ? [1, 2] : [1];
 
@@ -70,14 +73,16 @@ function candidates(W: number, H: number, n: number, s: number): Candidate[] {
           regions: { top: none, bottom: none, left: [0], right: [1] },
           w: W - 2 * strip,
           h: H,
-          fits: seatLength + 2 * tools.short * s + gap <= H,
+          // Seat, then undo and settings stacked under it, with breathing room.
+          fits: seatLength + 2 * tools.short * s + 3 * gap <= H,
         }
       : {
+          // Player 1 is centred on the bottom edge, between the score card and the tools.
           arrangement: 'short',
           regions: { top: none, bottom: [0], left: [1], right: [2] },
           w: W - 2 * strip,
           h: H - strip,
-          fits: rowW(1, true) <= W && seatLength <= H - strip,
+          fits: row.w * s + 2 * Math.max(card, tools.long * s + gap) <= W && seatLength <= H - strip,
         };
   return [long, short];
 }

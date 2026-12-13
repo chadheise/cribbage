@@ -34,7 +34,7 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
 
-Keep game rules and geometry free of React so they stay testable. Run `npm test` and `npm run typecheck`.
+Keep game rules and geometry free of React so they stay testable. Run `npm test`, `npm run typecheck` and `npm run lint`.
 
 ## Building with EAS
 

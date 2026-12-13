@@ -1,5 +1,5 @@
 import { Canvas, Circle, Group, Line, Path, Skia, type SkPath } from '@shopify/react-native-skia';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -72,27 +72,37 @@ export function Board(props: Props) {
   const offX = (size.w - geo.width * scale) / 2;
   const offY = (size.h - geo.height * scale) / 2;
 
-  // Physical peg positions, persisted across renders.
-  const physRef = useRef<Physical[]>([]);
-  const physical = useMemo(() => {
-    const next = pegs.slice(0, playerCount).map((p, i) => assignPhysical(physRef.current[i] ?? [0, 0], p));
-    physRef.current = next;
-    return next;
-  }, [pegs, playerCount]);
+  // Physical peg positions, updated from the previous ones whenever the score changes
+  // (React's "adjust state when a prop changes" pattern).
+  const [phys, setPhys] = useState(() => ({
+    pegs,
+    count: playerCount,
+    value: pegs.slice(0, playerCount).map((p) => assignPhysical([0, 0], p)),
+  }));
+  let physical = phys.value;
+  if (phys.pegs !== pegs || phys.count !== playerCount) {
+    physical = pegs.slice(0, playerCount).map((p, i) => assignPhysical(phys.value[i] ?? [0, 0], p));
+    setPhys({ pegs, count: playerCount, value: physical });
+  }
 
-  const [drag, setDrag] = useState<{ player: number; peg: 0 | 1; pos: number } | null>(null);
-  const dragRef = useRef(drag);
-  dragRef.current = drag;
+  type Drag = { player: number; peg: 0 | 1; pos: number } | null;
+  const [drag, setDragState] = useState<Drag>(null);
+  // Gesture events can arrive faster than renders, so they read the drag through a ref.
+  const dragRef = useRef<Drag>(null);
+  const setDrag = (d: Drag) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
 
   const toBoard = (x: number, y: number): Pt => ({ x: (x - offX) / scale, y: (y - offY) / scale });
 
-  // Gesture callbacks read the latest values through this ref.
+  // Gesture callbacks read the latest handlers through a ref, refreshed after each render.
   const handlers = useRef({
     begin: (_x: number, _y: number) => {},
     update: (_x: number, _y: number) => {},
     end: () => {},
   });
-  handlers.current = {
+  const latest: typeof handlers.current = {
     begin: (x, y) => {
       if (locked) return;
       const q = toBoard(x, y);
@@ -130,13 +140,17 @@ export function Board(props: Props) {
       if (d.pos === mine) return;
       // The dragged peg is the front peg only if it is strictly ahead of the other one.
       const role: PegName = mine > other ? 'front' : 'back';
+      // Leave the dragged peg where it was dropped, so the next update moves the right peg.
       const next = [...physical[d.player]] as Physical;
       next[d.peg] = d.pos;
-      physRef.current[d.player] = next;
+      setPhys((prev) => ({ ...prev, value: prev.value.map((pp, i) => (i === d.player ? next : pp)) }));
       haptics.drop();
       onMovePeg(d.player, role, d.pos);
     },
   };
+  useLayoutEffect(() => {
+    handlers.current = latest;
+  });
 
   const pan = usePanGesture({
     minDistance: 0,

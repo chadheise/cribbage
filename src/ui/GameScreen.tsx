@@ -11,6 +11,7 @@ import { Board } from './Board';
 import { haptics } from './haptics';
 import { CLUSTER, computeLayout } from './layout';
 import { PlayerControls } from './PlayerControls';
+import { Scoreboard } from './Scoreboard';
 import { SettingsSheet } from './SettingsSheet';
 import { useTheme, type Theme } from './theme';
 import { WinBanner } from './WinBanner';
@@ -56,6 +57,8 @@ export function GameScreen() {
     [W, H, n, settings.boardStyle],
   );
   const { size, regions } = layout;
+  // Three players on three different edges: the bottom player is centred on their edge.
+  const centred = regions.left.length > 0 && regions.right.length > 0 && regions.bottom.length > 0;
 
   const controls = (i: number) => (
     <PlayerControls
@@ -103,18 +106,44 @@ export function GameScreen() {
     </View>
   );
 
-  const strip = (ids: number[], withTools: boolean, flipped = false) =>
-    ids.length > 0 ? (
-      <View style={[styles.strip, flipped && styles.flipped]}>
-        {ids.map((i) => controls(i))}
-        {withTools && tools('row')}
-      </View>
-    ) : null;
+  const scoreboard = (
+    <Scoreboard
+      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front }))}
+      size={size}
+      theme={theme}
+    />
+  );
 
-  // Controls turned a quarter turn, for players at the left and right edges.
+  // A strip of controls along a long edge, with the score card between the players.
+  const strip = (ids: number[], withTools: boolean, flipped = false) => {
+    if (ids.length === 0) return null;
+    // When every edge has a player, centre the bottom one with the card and tools either side.
+    if (centred && withTools) {
+      const side = { width: Math.max(CLUSTER.scoreboard.w, CLUSTER.tools.long) * size };
+      return (
+        <View style={styles.strip}>
+          <View style={[side, styles.sideStart]}>{scoreboard}</View>
+          {controls(ids[0])}
+          <View style={[side, styles.sideEnd]}>{tools('row')}</View>
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.strip, flipped && styles.flipped]}>
+        {controls(ids[0])}
+        {scoreboard}
+        {ids.slice(1).map((i) => controls(i))}
+        {withTools && tools('row')}
+        {/* A lone player across the table gets the card mid-edge too, like player 1. */}
+        {!withTools && ids.length === 1 && <View style={{ width: CLUSTER.tools.long * size }} />}
+      </View>
+    );
+  };
+
+  // Controls (and the score card) turned a quarter turn, for players at the short edges.
   const sideSeat = (i: number | undefined, angle: 90 | -90, withTools: boolean) => {
     if (i === undefined) return null;
-    const w = CLUSTER.row.w * size;
+    const w = (CLUSTER.row.w + CLUSTER.scoreboard.w) * size + CLUSTER.gap;
     const h = CLUSTER.row.h * size;
     return (
       <View style={[styles.seat, { width: h }]}>
@@ -126,11 +155,14 @@ export function GameScreen() {
               height: h,
               left: (h - w) / 2,
               top: (w - h) / 2,
-              justifyContent: 'center',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: CLUSTER.gap,
               transform: [{ rotate: `${angle}deg` }],
             }}
           >
             {controls(i)}
+            {scoreboard}
           </View>
         </View>
         {withTools && tools('column')}
@@ -222,7 +254,9 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', gap: 6 },
   board: { flex: 1 },
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  sideStart: { alignItems: 'flex-start' },
+  sideEnd: { alignItems: 'flex-end' },
+  seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   flipped: { transform: [{ rotate: '180deg' }] },
   tools: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   iconButton: { padding: 8 },
