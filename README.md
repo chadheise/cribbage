@@ -14,14 +14,13 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 - **Undo** reverts the last hand or drag, including a win.
 - **2 or 3 players.** Names are optional; unnamed players go by their peg colour.
 - **Board layouts:**
-  - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish. It lies lengthwise in landscape.
+  - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
-- **One surface:** the whole screen is the board, with each lane tinted in its player's colour. Scores and buttons sit around the track. The app picks the arrangement that leaves the biggest board: one strip below, strips above and below, or columns at the side.
-- **Screen modes:**
-  - Auto-rotate.
-  - Portrait or landscape lock.
-  - Tabletop: for a phone lying flat between players. With 2 players, the other player's controls face them from the top. With 3, the other two sit at the left and right edges.
+- **One surface, made for the table:** the app runs in landscape with the phone lying flat between players. The whole screen is the board, with each lane tinted in its player's colour.
+  - Each player's score and buttons sit at their edge of the screen, facing them. Player 1 is at the bottom and the others face them from across the table.
+  - The spiral and street boards use the long edges: the second player, or the second and third, sit across the top.
+  - The nearly square "29" board seats players at the short edges instead, so the board can be bigger.
 - **Progress fill** (on by default): colours each lane as the score grows.
 - **Optional crib marker:** tap it to pass the crib.
 - **Light, dark or system theme.**
@@ -53,7 +52,7 @@ npm run typecheck
 | `src/game/logic.ts` | Scoring rules: pegs, hand bursts, leap-frog, undo, wins, crib |
 | `src/board/geometry.ts` | Board layouts as pure geometry (one unit = one hole spacing) |
 | `src/state/` | Settings and the Zustand store, persisted with AsyncStorage |
-| `src/ui/layout.ts` | Chooses where controls go so the board is as large as possible |
+| `src/ui/layout.ts` | Chooses which screen edges the controls use so the board is as large as possible |
 | `src/ui/` | Screen, Skia board, player controls, settings sheet, win banner |
 
 To add a board layout, write a function in `geometry.ts` that returns a centre line and the 120 hole positions along it, then add it to `BOARD_STYLES`. Lanes, the progress fill, skunk lines and hit-testing all come from that data.

@@ -55,9 +55,15 @@ export const useStore = create<Store>()(
       partialize: (s) => ({ settings: s.settings, game: s.game }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>;
+        // Settings from older versions may carry keys that no longer exist (e.g. screenMode).
+        const saved = (p.settings ?? {}) as Partial<Settings>;
+        const settings = { ...DEFAULT_SETTINGS };
+        for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+          if (saved[key] !== undefined) (settings as Record<string, unknown>)[key] = saved[key];
+        }
         return {
           ...current,
-          settings: { ...DEFAULT_SETTINGS, ...p.settings },
+          settings,
           // A hand in progress when the app closed is finished on reopen.
           game: p.game ? logic.endBurst(p.game) : current.game,
         };

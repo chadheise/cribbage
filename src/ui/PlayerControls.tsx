@@ -12,8 +12,6 @@ interface Props {
   hasCrib: boolean;
   showCrib: boolean;
   disabled: boolean;
-  /** 'row': score beside the buttons; 'column': score above stacked buttons. */
-  orientation: 'row' | 'column';
   size: number;
   theme: Theme;
   onAdd: (delta: number) => void;
@@ -28,8 +26,7 @@ const BUTTONS = [
 
 /** One player's score and buttons, drawn straight onto the board surface. */
 export function PlayerControls(p: Props) {
-  const { theme, size: s, orientation } = p;
-  const column = orientation === 'column';
+  const { theme, size: s } = p;
   const btn = Math.round(52 * s);
   const scoreSize = Math.round(40 * s);
   const handText = p.hand === null ? ' ' : p.hand >= 0 ? `+${p.hand}` : `${p.hand}`;
@@ -47,36 +44,29 @@ export function PlayerControls(p: Props) {
   );
 
   const info = (
-    <View style={[styles.info, column ? styles.infoColumn : { width: 112 * s }]}>
-      <View style={[styles.nameRow, column && styles.nameRowColumn]}>
+    <View style={[styles.info, { width: 112 * s }]}>
+      <View style={styles.nameRow}>
         <Text style={[styles.name, { color: theme.text, fontSize: 14 * s }]} numberOfLines={1}>
           {p.name}
           <Text style={{ color: theme.muted, fontWeight: '500' }}>{`  ${p.wins}W`}</Text>
         </Text>
-        {!column && crib}
+        {crib}
       </View>
-      <View style={[styles.scoreRow, column && styles.scoreRowColumn]}>
+      <View style={styles.scoreRow}>
         <Text
           style={[styles.score, { color: p.color, fontSize: scoreSize, lineHeight: scoreSize * 1.08 }]}
           accessibilityLabel={`${p.name} score ${p.score}`}
         >
           {p.score}
         </Text>
-        {!column && <Text style={[styles.hand, { color: theme.text, fontSize: 15 * s }]}>{handText}</Text>}
+        <Text style={[styles.hand, { color: theme.text, fontSize: 15 * s }]}>{handText}</Text>
       </View>
-      {column && (
-        <>
-          <Text style={[styles.hand, { color: theme.text, fontSize: 15 * s }]}>{handText}</Text>
-          {crib}
-        </>
-      )}
     </View>
   );
 
-  const ordered = column ? [...BUTTONS].reverse() : BUTTONS;
   const buttons = (
-    <View style={[styles.buttons, column && styles.buttonsColumn, { gap: 8 * s }]}>
-      {ordered.map(({ delta, label }) => {
+    <View style={[styles.buttons, { gap: 8 * s }]}>
+      {BUTTONS.map(({ delta, label }) => {
         const minus = delta < 0;
         return (
           <Pressable
@@ -110,10 +100,7 @@ export function PlayerControls(p: Props) {
 
   return (
     <View
-      style={[
-        column ? styles.column : styles.row,
-        column ? { width: CLUSTER.column.w * s, gap: 6 * s } : { height: CLUSTER.row.h * s, gap: 8 * s },
-      ]}
+      style={[styles.row, { height: CLUSTER.row.h * s, gap: 8 * s }]}
     >
       {info}
       {buttons}
@@ -123,20 +110,15 @@ export function PlayerControls(p: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  column: { alignItems: 'center' },
   info: { justifyContent: 'center' },
-  infoColumn: { alignItems: 'center' },
   name: { fontWeight: '700', flexShrink: 1 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  scoreRowColumn: { justifyContent: 'center' },
   score: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  nameRowColumn: { justifyContent: 'center' },
   hand: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   crib: { borderWidth: 1.5, borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   cribText: { fontWeight: '800', letterSpacing: 0.5 },
   buttons: { flexDirection: 'row' },
-  buttonsColumn: { flexDirection: 'column' },
   button: { alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
   buttonText: { fontWeight: '800' },
 });

@@ -3,16 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_STYLES } from '../board/geometry';
-import { colorName, PEG_COLORS, type ScreenMode, type ThemePref } from '../state/settings';
+import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
 import { useStore } from '../state/store';
 import type { Theme } from './theme';
-
-const SCREEN_MODES: { value: ScreenMode; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'portrait', label: 'Portrait' },
-  { value: 'landscape', label: 'Landscape' },
-  { value: 'tabletop', label: 'Tabletop' },
-];
 
 const THEMES: { value: ThemePref; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -101,18 +94,6 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
               options={BOARD_STYLES}
               onChange={(boardStyle) => updateSettings({ boardStyle })}
             />
-          </Section>
-
-          <Section title="Screen" theme={theme}>
-            <Segmented
-              theme={theme}
-              value={settings.screenMode}
-              options={SCREEN_MODES}
-              onChange={(screenMode) => updateSettings({ screenMode })}
-            />
-            <Text style={[styles.hint, { color: theme.muted }]}>
-              Tabletop turns each player's controls to face their side of the table.
-            </Text>
           </Section>
 
           <Section title="Appearance" theme={theme}>

@@ -3,7 +3,7 @@
     "name": "Cribbage Board",
     "slug": "cribbage-board",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -24,9 +24,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "backgroundColor": "#F3EEE5",
-    "plugins": [
-      "expo-screen-orientation"
-    ]
+    "backgroundColor": "#F3EEE5"
   }
 }

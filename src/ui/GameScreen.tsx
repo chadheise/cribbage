@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BURST_MS } from '../game/logic';
-import { displayName, type ScreenMode } from '../state/settings';
+import { displayName } from '../state/settings';
 import { useStore } from '../state/store';
 import { Board } from './Board';
 import { haptics } from './haptics';
@@ -18,13 +17,6 @@ import { WinBanner } from './WinBanner';
 
 const KEEP_AWAKE_TAG = 'cribbage-game';
 
-const ORIENTATION_LOCKS: Record<ScreenMode, ScreenOrientation.OrientationLock | null> = {
-  auto: null,
-  portrait: ScreenOrientation.OrientationLock.PORTRAIT_UP,
-  landscape: ScreenOrientation.OrientationLock.LANDSCAPE,
-  tabletop: ScreenOrientation.OrientationLock.PORTRAIT_UP,
-};
-
 export function GameScreen() {
   const theme = useTheme();
   const settings = useStore((s) => s.settings);
@@ -34,7 +26,6 @@ export function GameScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  useOrientationLock(settings.screenMode);
   useKeepAwakeWhilePlaying(game.winner === null);
 
   // Close out a hand once the burst window passes.
@@ -56,18 +47,17 @@ export function GameScreen() {
   const players = Array.from({ length: n }, (_, i) => i);
   const names = players.map((i) => displayName(settings, i));
   const gameOver = game.winner !== null;
-  const tabletop = settings.screenMode === 'tabletop';
 
   const PAD = 8;
   const W = width - insets.left - insets.right - 2 * PAD;
   const H = height - insets.top - insets.bottom - 2 * PAD;
   const layout = useMemo(
-    () => computeLayout(W, H, n, settings.boardStyle, tabletop),
-    [W, H, n, settings.boardStyle, tabletop],
+    () => computeLayout(W, H, n, settings.boardStyle),
+    [W, H, n, settings.boardStyle],
   );
-  const { size, regions, arrangement } = layout;
+  const { size, regions } = layout;
 
-  const controls = (i: number, orientation: 'row' | 'column') => (
+  const controls = (i: number) => (
     <PlayerControls
       key={i}
       name={names[i]}
@@ -78,7 +68,6 @@ export function GameScreen() {
       hasCrib={game.crib === i}
       showCrib={settings.cribMarker}
       disabled={gameOver}
-      orientation={orientation}
       size={size}
       theme={theme}
       onAdd={(d) => actions.addPoints(i, d)}
@@ -115,28 +104,20 @@ export function GameScreen() {
   );
 
   const strip = (ids: number[], withTools: boolean, flipped = false) =>
-    ids.length > 0 || withTools ? (
+    ids.length > 0 ? (
       <View style={[styles.strip, flipped && styles.flipped]}>
-        {ids.map((i) => controls(i, 'row'))}
+        {ids.map((i) => controls(i))}
         {withTools && tools('row')}
       </View>
     ) : null;
 
-  const column = (ids: number[], withTools: boolean) =>
-    ids.length > 0 || withTools ? (
-      <View style={styles.columnStrip}>
-        {ids.map((i) => controls(i, 'column'))}
-        {withTools && tools('column')}
-      </View>
-    ) : null;
-
-  // A row of controls turned a quarter turn, for players at the left and right table edges.
-  const sideSeat = (i: number | undefined, angle: 90 | -90) => {
+  // Controls turned a quarter turn, for players at the left and right edges.
+  const sideSeat = (i: number | undefined, angle: 90 | -90, withTools: boolean) => {
     if (i === undefined) return null;
     const w = CLUSTER.row.w * size;
     const h = CLUSTER.row.h * size;
     return (
-      <View style={{ width: h, alignSelf: 'stretch', justifyContent: 'center' }}>
+      <View style={[styles.seat, { width: h }]}>
         <View style={{ width: h, height: w }}>
           <View
             style={{
@@ -149,43 +130,27 @@ export function GameScreen() {
               transform: [{ rotate: `${angle}deg` }],
             }}
           >
-            {controls(i, 'row')}
+            {controls(i)}
           </View>
         </View>
+        {withTools && tools('column')}
       </View>
     );
   };
 
-  let content;
-  if (arrangement === 'tabletop') {
-    content = (
-      <View style={styles.column}>
-        {strip(regions.top, false, true)}
-        <View style={styles.row}>
-          {sideSeat(regions.left[0], 90)}
-          {board}
-          {sideSeat(regions.right[0], -90)}
-        </View>
-        {strip(regions.bottom, true)}
-      </View>
-    );
-  } else if (arrangement === 'right' || arrangement === 'sides') {
-    content = (
+  // With no bottom strip (two players at the short edges), undo and settings sit by player 1.
+  const toolsInSeat = regions.bottom.length === 0;
+  const content = (
+    <View style={styles.column}>
+      {strip(regions.top, false, true)}
       <View style={styles.row}>
-        {column(regions.left, false)}
+        {sideSeat(regions.left[0], 90, toolsInSeat)}
         {board}
-        {column(regions.right, true)}
+        {sideSeat(regions.right[0], -90, false)}
       </View>
-    );
-  } else {
-    content = (
-      <View style={styles.column}>
-        {strip(regions.top, false)}
-        {board}
-        {strip(regions.bottom, true)}
-      </View>
-    );
-  }
+      {strip(regions.bottom, true)}
+    </View>
+  );
 
   return (
     <View
@@ -241,15 +206,6 @@ function IconButton(props: {
   );
 }
 
-function useOrientationLock(mode: ScreenMode) {
-  useEffect(() => {
-    const lock = ORIENTATION_LOCKS[mode];
-    (lock === null ? ScreenOrientation.unlockAsync() : ScreenOrientation.lockAsync(lock)).catch(() => {
-      // Not supported on every platform (e.g. desktop browsers); the layout still adapts.
-    });
-  }, [mode]);
-}
-
 function useKeepAwakeWhilePlaying(playing: boolean) {
   useEffect(() => {
     if (!playing) return;
@@ -266,7 +222,7 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', gap: 6 },
   board: { flex: 1 },
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  columnStrip: { justifyContent: 'space-evenly', alignItems: 'center', gap: 10 },
+  seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 12 },
   flipped: { transform: [{ rotate: '180deg' }] },
   tools: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   iconButton: { padding: 8 },

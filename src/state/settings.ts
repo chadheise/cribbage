@@ -1,6 +1,5 @@
 import type { BoardStyle } from '../board/geometry';
 
-export type ScreenMode = 'auto' | 'portrait' | 'landscape' | 'tabletop';
 export type ThemePref = 'system' | 'light' | 'dark';
 
 export interface Settings {
@@ -8,7 +7,6 @@ export interface Settings {
   names: string[];
   colors: string[];
   boardStyle: BoardStyle;
-  screenMode: ScreenMode;
   theme: ThemePref;
   progressFill: boolean;
   haptics: boolean;
@@ -29,7 +27,6 @@ export const DEFAULT_SETTINGS: Settings = {
   names: ['', '', ''],
   colors: [PEG_COLORS[0].value, PEG_COLORS[1].value, PEG_COLORS[2].value],
   boardStyle: 'spiral',
-  screenMode: 'auto',
   theme: 'system',
   progressFill: true,
   haptics: true,
