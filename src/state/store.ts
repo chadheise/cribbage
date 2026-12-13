@@ -1,0 +1,67 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import * as logic from '../game/logic';
+import { DEFAULT_SETTINGS, type Settings } from './settings';
+
+interface Store {
+  settings: Settings;
+  game: logic.GameState;
+  updateSettings: (patch: Partial<Settings>) => void;
+  setPlayerCount: (count: 2 | 3) => void;
+  setColor: (player: number, color: string) => void;
+  addPoints: (player: number, delta: number) => void;
+  endBurst: () => void;
+  movePeg: (player: number, peg: logic.PegName, target: number) => void;
+  undo: () => void;
+  newGame: () => void;
+  resetWins: () => void;
+  passCrib: () => void;
+}
+
+export const useStore = create<Store>()(
+  persist(
+    (set) => ({
+      settings: DEFAULT_SETTINGS,
+      game: logic.createGame(DEFAULT_SETTINGS.playerCount),
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      setPlayerCount: (count) =>
+        set((s) =>
+          count === s.game.playerCount
+            ? s
+            : { settings: { ...s.settings, playerCount: count }, game: logic.newGame(s.game, count) },
+        ),
+      setColor: (player, color) =>
+        set((s) => {
+          // Picking a colour another player has swaps the two.
+          const colors = [...s.settings.colors];
+          const other = colors.indexOf(color);
+          if (other >= 0) colors[other] = colors[player];
+          colors[player] = color;
+          return { settings: { ...s.settings, colors } };
+        }),
+      addPoints: (player, delta) => set((s) => ({ game: logic.addPoints(s.game, player, delta, Date.now()) })),
+      endBurst: () => set((s) => ({ game: logic.endBurst(s.game) })),
+      movePeg: (player, peg, target) => set((s) => ({ game: logic.movePeg(s.game, player, peg, target) })),
+      undo: () => set((s) => ({ game: logic.undo(s.game) })),
+      newGame: () => set((s) => ({ game: logic.newGame(s.game) })),
+      resetWins: () => set((s) => ({ game: logic.resetWins(s.game) })),
+      passCrib: () => set((s) => ({ game: logic.passCrib(s.game) })),
+    }),
+    {
+      name: 'cribbage-board',
+      version: 1,
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ settings: s.settings, game: s.game }),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Store>;
+        return {
+          ...current,
+          settings: { ...DEFAULT_SETTINGS, ...p.settings },
+          // A hand in progress when the app closed is finished on reopen.
+          game: p.game ? logic.endBurst(p.game) : current.game,
+        };
+      },
+    },
+  ),
+);
