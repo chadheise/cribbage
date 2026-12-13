@@ -21,7 +21,7 @@ export interface ScreenLayout {
 
 /** Control cluster footprints at size 1, in points. */
 export const CLUSTER = {
-  row: { w: 296, h: 66 },
+  row: { w: 308, h: 66 },
   /** The all-players score card shown at every seat. */
   scoreboard: { w: 64 },
   tools: { long: 92, short: 44 },

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { HandBadge } from './HandBadge';
 import { haptics } from './haptics';
 import { CLUSTER } from './layout';
 import type { Theme } from './theme';
@@ -29,7 +30,6 @@ export function PlayerControls(p: Props) {
   const { theme, size: s } = p;
   const btn = Math.round(52 * s);
   const scoreSize = Math.round(40 * s);
-  const handText = p.hand === null ? ' ' : p.hand >= 0 ? `+${p.hand}` : `${p.hand}`;
 
   const crib = p.showCrib && p.hasCrib && (
     <Pressable
@@ -44,7 +44,7 @@ export function PlayerControls(p: Props) {
   );
 
   const info = (
-    <View style={[styles.info, { width: 112 * s }]}>
+    <View style={[styles.info, { width: 124 * s }]}>
       <View style={styles.nameRow}>
         <Text style={[styles.name, { color: theme.text, fontSize: 14 * s }]} numberOfLines={1}>
           {p.name}
@@ -59,7 +59,7 @@ export function PlayerControls(p: Props) {
         >
           {p.score}
         </Text>
-        <Text style={[styles.hand, { color: theme.text, fontSize: 15 * s }]}>{handText}</Text>
+        <HandBadge hand={p.hand} color={p.color} size={s} />
       </View>
     </View>
   );
@@ -115,7 +115,6 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   score: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  hand: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   crib: { borderWidth: 1.5, borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   cribText: { fontWeight: '800', letterSpacing: 0.5 },
   buttons: { flexDirection: 'row' },

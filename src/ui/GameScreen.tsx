@@ -119,7 +119,8 @@ export function GameScreen() {
     if (ids.length === 0) return null;
     // When every edge has a player, centre the bottom one with the card and tools either side.
     if (centred && withTools) {
-      const side = { width: Math.max(CLUSTER.scoreboard.w, CLUSTER.tools.long) * size };
+      // Both sides share the free space equally, so the controls stay centred.
+      const side = { flex: 1, minWidth: Math.max(CLUSTER.scoreboard.w, CLUSTER.tools.long) * size };
       return (
         <View style={styles.strip}>
           <View style={[side, styles.sideStart]}>{scoreboard}</View>
@@ -254,7 +255,8 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', gap: 6 },
   board: { flex: 1 },
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  sideStart: { alignItems: 'flex-start' },
+  // The score card sits right beside the centred player's controls.
+  sideStart: { alignItems: 'flex-end' },
   sideEnd: { alignItems: 'flex-end' },
   seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   flipped: { transform: [{ rotate: '180deg' }] },
