@@ -14,13 +14,14 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 - **Undo** reverts the last hand or drag, including a win.
 - **2 or 3 players.** Names are optional; unnamed players go by their peg colour.
 - **Board layouts:**
-  - Spiral, winding inward to the game hole.
+  - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish. It lies lengthwise in landscape.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
-  - "29", a track shaped like the numerals 29.
+  - "29": a curvy track shaped like the numerals 29.
+- **One surface:** the whole screen is the board, with each lane tinted in its player's colour. Scores and buttons sit around the track. The app picks the arrangement that leaves the biggest board: one strip below, strips above and below, or columns at the side.
 - **Screen modes:**
   - Auto-rotate.
   - Portrait or landscape lock.
-  - Tabletop: for a phone lying flat between players, the other players' controls face their side of the table.
+  - Tabletop: for a phone lying flat between players. With 2 players, the other player's controls face them from the top. With 3, the other two sit at the left and right edges.
 - **Optional settings:** progress fill (colours each lane as the score grows) and a crib marker (tap it to pass the crib).
 - **Light, dark or system theme.**
 - **Winning:**
@@ -51,7 +52,8 @@ npm run typecheck
 | `src/game/logic.ts` | Scoring rules: pegs, hand bursts, leap-frog, undo, wins, crib |
 | `src/board/geometry.ts` | Board layouts as pure geometry (one unit = one hole spacing) |
 | `src/state/` | Settings and the Zustand store, persisted with AsyncStorage |
-| `src/ui/` | Screen, Skia board, player panels, settings sheet, win banner |
+| `src/ui/layout.ts` | Chooses where controls go so the board is as large as possible |
+| `src/ui/` | Screen, Skia board, player controls, settings sheet, win banner |
 
 To add a board layout, write a function in `geometry.ts` that returns a centre line and the 120 hole positions along it, then add it to `BOARD_STYLES`. Lanes, the progress fill, skunk lines and hit-testing all come from that data.
 

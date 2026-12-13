@@ -1,17 +1,15 @@
-import { Canvas, Circle, Group, Line, Path, RoundedRect, Skia, type SkPath } from '@shopify/react-native-skia';
+import { Canvas, Circle, Group, Line, Path, Skia, type SkPath } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
-  createBoard,
   fitScale,
   HOLE_RADIUS,
   nearestPosition,
   PEG_RADIUS,
   pegPoint,
   type BoardGeometry,
-  type BoardStyle,
   type Pt,
 } from '../board/geometry';
 import type { PegName, Pegs } from '../game/logic';
@@ -19,8 +17,7 @@ import { haptics } from './haptics';
 import type { Theme } from './theme';
 
 interface Props {
-  style: BoardStyle;
-  playerCount: number;
+  geo: BoardGeometry;
   pegs: Pegs[];
   colors: string[];
   progressFill: boolean;
@@ -63,17 +60,13 @@ function circles(points: Pt[], r: number): SkPath {
 }
 
 export function Board(props: Props) {
-  const { style, playerCount, pegs, colors, progressFill, theme, locked, onMovePeg } = props;
+  const { geo, pegs, colors, progressFill, theme, locked, onMovePeg } = props;
+  const playerCount = geo.playerCount;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ w: width, h: height });
   };
-
-  const aspect = size.h > 0 ? size.w / size.h : 1;
-  // Only the street layout depends on aspect; bucket it so small resizes don't rebuild.
-  const aspectKey = style === 'serpentine' ? Math.round(aspect * 4) / 4 : 1;
-  const geo = useMemo(() => createBoard(style, playerCount, aspectKey), [style, playerCount, aspectKey]);
 
   const scale = size.w > 0 ? fitScale(geo, size.w, size.h) : 1;
   const offX = (size.w - geo.width * scale) / 2;
@@ -172,7 +165,7 @@ export function Board(props: Props) {
         {size.w > 0 && (
           <Canvas style={styles.fill}>
             <Group transform={[{ translateX: offX }, { translateY: offY }, { scale }]}>
-              <BoardBase geo={geo} theme={theme} />
+              <BoardBase geo={geo} theme={theme} colors={colors} />
               {progressFill &&
                 players.map((player) => (
                   <ProgressFill key={player} geo={geo} player={player} color={colors[player]} pegs={anim[player]} />
@@ -210,24 +203,28 @@ function withDrag(pp: Physical, peg: 0 | 1, pos: number): Physical {
   return next;
 }
 
-const BoardBase = memo(function BoardBase({ geo, theme }: { geo: BoardGeometry; theme: Theme }) {
+/** The track, with each player's lane tinted in their colour like a painted board. */
+const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGeometry; theme: Theme; colors: string[] }) {
   const track = useMemo(() => pathFrom(geo.trackPath), [geo]);
+  // Lanes stop at the last hole; the game hole is shared.
+  const lanes = useMemo(() => geo.lanePaths.map((l) => pathFrom(l.slice(0, -1))), [geo]);
   return (
     <Group>
-      <RoundedRect x={0} y={0} width={geo.width} height={geo.height} r={1.6} color={theme.board} />
-      <RoundedRect
-        x={0.1}
-        y={0.1}
-        width={geo.width - 0.2}
-        height={geo.height - 0.2}
-        r={1.5}
-        color={theme.boardEdge}
-        style="stroke"
-        strokeWidth={0.2}
-      />
       <Path path={track} color={theme.track} style="stroke" strokeWidth={geo.bandWidth} strokeCap="round" strokeJoin="round" />
+      {lanes.map((lane, i) => (
+        <Path
+          key={i}
+          path={lane}
+          color={colors[i]}
+          opacity={theme.laneTint}
+          style="stroke"
+          strokeWidth={1.1}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      ))}
       {geo.skunkLines.map(([a, b], i) => (
-        <Line key={i} p1={a} p2={b} color={theme.skunk} strokeWidth={0.14} />
+        <Line key={i} p1={a} p2={b} color={theme.skunk} strokeWidth={0.16} />
       ))}
     </Group>
   );
@@ -243,7 +240,7 @@ const BoardHoles = memo(function BoardHoles({ geo, theme }: { geo: BoardGeometry
       <Path path={holes} color={theme.hole} />
       <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.track} />
       <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.55} color={theme.hole} />
-      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.boardEdge} style="stroke" strokeWidth={0.12} />
+      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.border} style="stroke" strokeWidth={0.12} />
     </Group>
   );
 });
@@ -269,7 +266,7 @@ function ProgressFill({ geo, player, color, pegs: [a, b] }: FillProps) {
     <Path
       path={lane}
       color={color}
-      opacity={0.5}
+      opacity={0.6}
       style="stroke"
       strokeWidth={1.0}
       strokeCap="round"

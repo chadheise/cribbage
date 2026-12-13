@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BURST_MS } from '../game/logic';
@@ -10,7 +10,8 @@ import { displayName, type ScreenMode } from '../state/settings';
 import { useStore } from '../state/store';
 import { Board } from './Board';
 import { haptics } from './haptics';
-import { PlayerPanel } from './PlayerPanel';
+import { CLUSTER, computeLayout } from './layout';
+import { PlayerControls } from './PlayerControls';
 import { SettingsSheet } from './SettingsSheet';
 import { useTheme, type Theme } from './theme';
 import { WinBanner } from './WinBanner';
@@ -54,13 +55,20 @@ export function GameScreen() {
   const n = game.playerCount;
   const players = Array.from({ length: n }, (_, i) => i);
   const names = players.map((i) => displayName(settings, i));
-  const tabletop = settings.screenMode === 'tabletop';
-  const landscape = !tabletop && width > height;
-  const size = Math.max(0.85, Math.min(1.5, Math.min(width, height) / 400));
   const gameOver = game.winner !== null;
+  const tabletop = settings.screenMode === 'tabletop';
 
-  const panel = (i: number, compact = false, panelSize = size) => (
-    <PlayerPanel
+  const PAD = 8;
+  const W = width - insets.left - insets.right - 2 * PAD;
+  const H = height - insets.top - insets.bottom - 2 * PAD;
+  const layout = useMemo(
+    () => computeLayout(W, H, n, settings.boardStyle, tabletop),
+    [W, H, n, settings.boardStyle, tabletop],
+  );
+  const { size, regions, arrangement } = layout;
+
+  const controls = (i: number, orientation: 'row' | 'column') => (
+    <PlayerControls
       key={i}
       name={names[i]}
       color={settings.colors[i]}
@@ -70,32 +78,32 @@ export function GameScreen() {
       hasCrib={game.crib === i}
       showCrib={settings.cribMarker}
       disabled={gameOver}
-      compact={compact}
-      size={panelSize}
+      orientation={orientation}
+      size={size}
       theme={theme}
       onAdd={(d) => actions.addPoints(i, d)}
       onPassCrib={actions.passCrib}
     />
   );
 
-  const toolbar = (
-    <View style={styles.toolbar}>
+  const tools = (direction: 'row' | 'column') => (
+    <View style={[styles.tools, { flexDirection: direction }]}>
       <IconButton
         icon="arrow-undo"
         label="Undo"
         theme={theme}
+        size={size}
         disabled={game.history.length === 0}
         onPress={actions.undo}
       />
-      <IconButton icon="settings-sharp" label="Settings" theme={theme} onPress={() => setSettingsOpen(true)} />
+      <IconButton icon="settings-sharp" label="Settings" theme={theme} size={size} onPress={() => setSettingsOpen(true)} />
     </View>
   );
 
   const board = (
     <View style={styles.board}>
       <Board
-        style={settings.boardStyle}
-        playerCount={n}
+        geo={layout.geo}
         pegs={game.pegs}
         colors={settings.colors}
         progressFill={settings.progressFill}
@@ -106,52 +114,75 @@ export function GameScreen() {
     </View>
   );
 
-  let content;
-  if (tabletop) {
-    // Player 1 sits at the bottom; everyone else faces them from the far side.
-    const across = players.slice(1);
-    content = (
-      <View style={styles.column}>
-        <View style={styles.flipped}>
-          {across.map((i) => (
-            <View key={i} style={styles.flex}>
-              {panel(i, n === 3, n === 3 ? Math.min(size, 1.1) : size)}
-            </View>
-          ))}
+  const strip = (ids: number[], withTools: boolean, flipped = false) =>
+    ids.length > 0 || withTools ? (
+      <View style={[styles.strip, flipped && styles.flipped]}>
+        {ids.map((i) => controls(i, 'row'))}
+        {withTools && tools('row')}
+      </View>
+    ) : null;
+
+  const column = (ids: number[], withTools: boolean) =>
+    ids.length > 0 || withTools ? (
+      <View style={styles.columnStrip}>
+        {ids.map((i) => controls(i, 'column'))}
+        {withTools && tools('column')}
+      </View>
+    ) : null;
+
+  // A row of controls turned a quarter turn, for players at the left and right table edges.
+  const sideSeat = (i: number | undefined, angle: 90 | -90) => {
+    if (i === undefined) return null;
+    const w = CLUSTER.row.w * size;
+    const h = CLUSTER.row.h * size;
+    return (
+      <View style={{ width: h, alignSelf: 'stretch', justifyContent: 'center' }}>
+        <View style={{ width: h, height: w }}>
+          <View
+            style={{
+              position: 'absolute',
+              width: w,
+              height: h,
+              left: (h - w) / 2,
+              top: (w - h) / 2,
+              justifyContent: 'center',
+              transform: [{ rotate: `${angle}deg` }],
+            }}
+          >
+            {controls(i, 'row')}
+          </View>
         </View>
-        {board}
-        {toolbar}
-        {panel(0)}
       </View>
     );
-  } else if (landscape) {
-    // The board is roughly as wide as it is tall; the panels get the rest of the width.
-    const availW = width - insets.left - insets.right - 30;
-    const availH = height - insets.top - insets.bottom - 14;
-    const sideWidth = Math.min(520, Math.max(320, availW - availH, availW * 0.36));
+  };
+
+  let content;
+  if (arrangement === 'tabletop') {
+    content = (
+      <View style={styles.column}>
+        {strip(regions.top, false, true)}
+        <View style={styles.row}>
+          {sideSeat(regions.left[0], 90)}
+          {board}
+          {sideSeat(regions.right[0], -90)}
+        </View>
+        {strip(regions.bottom, true)}
+      </View>
+    );
+  } else if (arrangement === 'right' || arrangement === 'sides') {
     content = (
       <View style={styles.row}>
+        {column(regions.left, false)}
         {board}
-        <View style={[styles.side, { width: sideWidth }]}>
-          {toolbar}
-          {players.map((i) => panel(i, false, Math.min(size, sideWidth / 360)))}
-        </View>
+        {column(regions.right, true)}
       </View>
     );
   } else {
-    // Portrait: the board is about as tall as the screen is wide, so give the panels the
-    // remaining height. With room to spare they stack name/score over wide buttons.
-    const innerW = Math.min(760, width - insets.left - insets.right - 20);
-    const innerH = height - insets.top - insets.bottom - 14;
-    const boardH = Math.min(innerW, innerH * 0.62);
-    const perPanel = (innerH - boardH - 44) / n - 8;
-    const roomy = perPanel >= 165;
-    const panelSize = roomy ? Math.min(size * 1.15, perPanel / 150) : size;
     content = (
       <View style={styles.column}>
-        {toolbar}
+        {strip(regions.top, false)}
         {board}
-        {players.map((i) => panel(i, roomy, panelSize))}
+        {strip(regions.bottom, true)}
       </View>
     );
   }
@@ -162,15 +193,15 @@ export function GameScreen() {
         styles.screen,
         {
           backgroundColor: theme.bg,
-          paddingTop: insets.top + 6,
-          paddingBottom: insets.bottom + 8,
-          paddingLeft: insets.left + 10,
-          paddingRight: insets.right + 10,
+          paddingTop: insets.top + PAD,
+          paddingBottom: insets.bottom + PAD,
+          paddingLeft: insets.left + PAD,
+          paddingRight: insets.right + PAD,
         },
       ]}
     >
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
-      <View style={[styles.inner, { maxWidth: landscape ? undefined : 760 }]}>{content}</View>
+      {content}
       {gameOver && (
         <WinBanner
           winner={game.winner!}
@@ -192,6 +223,7 @@ function IconButton(props: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   theme: Theme;
+  size: number;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -204,7 +236,7 @@ function IconButton(props: {
       accessibilityLabel={props.label}
       style={({ pressed }) => [styles.iconButton, { opacity: props.disabled ? 0.3 : pressed ? 0.5 : 1 }]}
     >
-      <Ionicons name={props.icon} size={24} color={props.theme.muted} />
+      <Ionicons name={props.icon} size={Math.round(26 * props.size)} color={props.theme.muted} />
     </Pressable>
   );
 }
@@ -230,13 +262,12 @@ function useKeepAwakeWhilePlaying(playing: boolean) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  inner: { flex: 1, width: '100%', alignSelf: 'center' },
-  column: { flex: 1, gap: 8 },
-  row: { flex: 1, flexDirection: 'row', gap: 10 },
-  flex: { flex: 1 },
-  flipped: { flexDirection: 'row', gap: 10, flexShrink: 0, transform: [{ rotate: '180deg' }] },
-  side: { gap: 8, justifyContent: 'center' },
-  board: { flex: 1, minHeight: 120 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-  iconButton: { padding: 6 },
+  column: { flex: 1, gap: 6 },
+  row: { flex: 1, flexDirection: 'row', gap: 6 },
+  board: { flex: 1 },
+  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  columnStrip: { justifyContent: 'space-evenly', alignItems: 'center', gap: 10 },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  tools: { alignItems: 'center', justifyContent: 'center', gap: 4 },
+  iconButton: { padding: 8 },
 });

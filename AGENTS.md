@@ -30,6 +30,7 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/game/logic.ts`: pure scoring rules (pegs, bursts, leap-frog, undo, wins). Unit tested.
 - `src/board/geometry.ts`: board layouts (spiral, street, 29) as pure geometry in board units. Unit tested.
 - `src/state/`: Zustand store persisted to AsyncStorage, plus settings types.
+- `src/ui/layout.ts`: pure function choosing where player controls go around the board (unit tested).
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
 

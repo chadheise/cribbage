@@ -187,41 +187,47 @@ class Polyline {
 
 const maxLaneOffset = (players: number) => ((players - 1) / 2) * LANE_SPACING + HOLE_RADIUS;
 
+/**
+ * The classic elongated spiral: up one side, over the top, down the other side, a U-turn
+ * at the bottom, then up the middle to the game hole. Built upright; rotated to lie
+ * lengthwise when the screen is wider than it is tall.
+ */
 function spiralLayout(players: number): Layout {
   const offsets = holeOffsets(TRACK_HOLES);
   const needed = offsets[offsets.length - 1] + 1.2;
-  const pitch = players * LANE_SPACING + 1.4;
-  const rIn = Math.max(pitch * 1.15, 5);
-  const theta0 = -Math.PI / 2 - 0.9; // start upper-left, wind clockwise inward
-  const make = (rOut: number) => {
-    const pts: Pt[] = [];
-    for (let theta = 0; ; ) {
-      const r = rOut - (pitch * theta) / (2 * Math.PI);
-      if (r < rIn) break;
-      pts.push({ x: r * Math.cos(theta0 + theta), y: r * Math.sin(theta0 + theta) });
-      theta += STEP / r;
-    }
-    return pts;
-  };
-  // Grow the spiral until the curve-compensated length fits all the holes.
-  let target = needed;
+  const band = (players - 1) * LANE_SPACING + 1.5;
+  const pitch = players * LANE_SPACING + 1.4; // spacing between neighbouring columns
+  const rb = Math.max(pitch / 2, band / 2 + 0.5); // radius of the bottom U-turn
+  const x2 = pitch; // middle column
+  const x4 = x2 + 2 * rb; // right column
+  const R = x4 / 2; // radius of the top arc
+  const arcAtX2 = -Math.sqrt(Math.max(0, R * R - (x2 - R) ** 2));
+  const midTop = arcAtX2 + pitch + 1.2; // the middle column stops short of the top arc
+  const make = (L: number) =>
+    new PathBuilder()
+      .moveTo({ x: 0, y: L + rb - 3.2 })
+      .lineTo({ x: 0, y: 0 })
+      .arc({ x: R, y: 0 }, R, Math.PI, 2 * Math.PI)
+      .lineTo({ x: x4, y: L })
+      .arc({ x: (x2 + x4) / 2, y: L }, rb, 0, Math.PI)
+      .lineTo({ x: x2, y: midTop }).pts;
+
+  // Lengthen the straights until the curve-compensated length fits every hole.
+  let L = needed / 3;
   let pts: Pt[] = [];
-  for (let iter = 0; iter < 6; iter++) {
-    const rOut = Math.sqrt((target * pitch) / Math.PI + rIn * rIn);
-    pts = make(rOut);
-    const line = new Polyline(pts);
-    const m = line.laneMetric(maxLaneOffset(players));
-    const metricLen = m[m.length - 1];
-    if (metricLen >= needed && metricLen < needed + 0.5) break;
-    target *= needed / metricLen;
-    target += 0.1;
+  for (let iter = 0; iter < 10; iter++) {
+    pts = make(L);
+    const m = new Polyline(pts).laneMetric(maxLaneOffset(players));
+    const diff = needed + 0.2 - m[m.length - 1];
+    if (Math.abs(diff) < 0.05) break;
+    L += diff / 3;
   }
   return {
     center: pts,
     holeS: offsets.map((o) => o + 0.6),
     compensated: true,
     startS: [-1.5, -2.9],
-    finish: { x: 0, y: 0 },
+    finish: { x: x2, y: midTop - 1.8 },
   };
 }
 
@@ -263,33 +269,62 @@ function serpentineLayout(players: number, rows: number): Layout {
   };
 }
 
-/** A track shaped like the numerals "29" (the best cribbage hand). */
-function twentyNineLayout(players: number): Layout {
-  const b = new PathBuilder();
-  const deg = Math.PI / 180;
-  // Design coordinates; scaled below so that the holes fit exactly.
-  const twoC = { x: 3, y: 3 };
-  const nineC = { x: 11.2, y: 3.2 };
-  const R = 3;
-  b.arc(twoC, R, 160 * deg, 385 * deg);
-  const arcEnd = b.pts[b.pts.length - 1];
-  b.filleted([arcEnd, { x: 0.2, y: 10 }, { x: nineC.x + R, y: 10 }, { x: nineC.x + R, y: nineC.y }], 1.1);
-  b.arc(nineC, R, 0, -290 * deg);
+/** Smooth curve through `points` (centripetal Catmull-Rom). */
+function smoothCurve(points: Pt[]): Pt[] {
+  const P = [sub(mul(points[0], 2), points[1]), ...points, sub(mul(points[points.length - 1], 2), points[points.length - 2])];
+  const out: Pt[] = [];
+  const tj = (ti: number, a: Pt, b: Pt) => ti + Math.sqrt(len(sub(b, a))) || ti + 1e-4;
+  for (let i = 1; i < P.length - 2; i++) {
+    const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]];
+    const t0 = 0;
+    const t1 = tj(t0, p0, p1);
+    const t2 = tj(t1, p1, p2);
+    const t3 = tj(t2, p2, p3);
+    const n = Math.max(4, Math.ceil(len(sub(p2, p1)) / 0.15));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const t = t1 + ((t2 - t1) * k) / n;
+      const A1 = add(mul(p0, (t1 - t) / (t1 - t0)), mul(p1, (t - t0) / (t1 - t0)));
+      const A2 = add(mul(p1, (t2 - t) / (t2 - t1)), mul(p2, (t - t1) / (t2 - t1)));
+      const A3 = add(mul(p2, (t3 - t) / (t3 - t2)), mul(p3, (t - t2) / (t3 - t2)));
+      const B1 = add(mul(A1, (t2 - t) / (t2 - t0)), mul(A2, (t - t0) / (t2 - t0)));
+      const B2 = add(mul(A2, (t3 - t) / (t3 - t1)), mul(A3, (t - t1) / (t3 - t1)));
+      out.push(add(mul(B1, (t2 - t) / (t2 - t1)), mul(B2, (t - t1) / (t2 - t1))));
+    }
+  }
+  return out;
+}
 
+// Centre line of the "29" track, traced from a classic 29 board (design units).
+const TWENTY_NINE: [number, number][] = [
+  [8, 31], [7, 19], [13, 9], [24, 4], [35, 6], [42, 14], [42, 25], [37, 34],
+  [29, 42], [20, 50], [12, 58], [9, 65], [15, 70], [27, 71], [42, 71], [57, 71],
+  [71, 70], [83, 67], [91, 60], [94, 49], [95, 36], [94, 22], [90, 11], [82, 5],
+  [72, 4], [63, 7], [57, 14], [55, 24], [56, 34], [61, 42], [69, 46], [77, 44],
+];
+
+/**
+ * A track shaped like the numerals "29" (the best cribbage hand): a looping 2 that sweeps
+ * down into a long base, then up the 9's stem, around its bowl and into the game hole.
+ */
+function twentyNineLayout(players: number): Layout {
+  const design = smoothCurve(TWENTY_NINE.map(([x, y]) => ({ x, y })));
   const offsets = holeOffsets(TRACK_HOLES);
   const needed = offsets[offsets.length - 1] + 1.2;
-  let scale = needed / new Polyline(b.pts).length;
+  let scale = needed / new Polyline(design).length;
   for (let iter = 0; iter < 8; iter++) {
-    const m = new Polyline(b.pts.map((p) => mul(p, scale))).laneMetric(maxLaneOffset(players));
+    const m = new Polyline(design.map((p) => mul(p, scale))).laneMetric(maxLaneOffset(players));
     scale *= needed / m[m.length - 1];
   }
   scale *= 1.003;
+  const center = design.map((p) => mul(p, scale));
+  const end = center[center.length - 1];
+  const dir = norm(sub(end, center[center.length - 4]));
   return {
-    center: b.pts.map((p) => mul(p, scale)),
+    center,
     holeS: offsets.map((o) => o + 0.6),
     compensated: true,
     startS: [-1.5, -2.9],
-    finish: mul(nineC, scale),
+    finish: add(end, mul(dir, 1.6)),
   };
 }
 
@@ -383,13 +418,37 @@ export function fitScale(g: BoardGeometry, boxW: number, boxH: number) {
   return Math.min(boxW / g.width, boxH / g.height);
 }
 
+/** Turns the board a quarter turn clockwise. */
+export function rotateBoard(g: BoardGeometry): BoardGeometry {
+  const r = (p: Pt): Pt => ({ x: g.height - p.y, y: p.x });
+  return {
+    ...g,
+    width: g.height,
+    height: g.width,
+    trackPath: g.trackPath.map(r),
+    holes: g.holes.map((h) => h.map(r)),
+    startHoles: g.startHoles.map(([a, b]) => [r(a), r(b)]),
+    finish: r(g.finish),
+    lanePaths: g.lanePaths.map((l) => l.map(r)),
+    skunkLines: g.skunkLines.map(([a, b]) => [r(a), r(b)]),
+  };
+}
+
 /**
- * Builds the board for a style and player count. `aspect` (width / height of the space
- * available) lets the street layout pick the row count that draws the largest board.
+ * Builds the board for a style and player count, shaped for a space with the given
+ * aspect ratio (width / height): the spiral lies lengthwise along the longer side and the
+ * street layout picks the row count that draws the largest board. The 29 stays upright
+ * unless `anyWayUp` (a phone lying flat on a table has no "up").
  */
-export function createBoard(style: BoardStyle, playerCount: number, aspect = 1): BoardGeometry {
-  if (style === 'spiral') return build(style, playerCount, spiralLayout(playerCount));
-  if (style === 'twentynine') return build(style, playerCount, twentyNineLayout(playerCount));
+export function createBoard(style: BoardStyle, playerCount: number, aspect = 1, anyWayUp = false): BoardGeometry {
+  if (style === 'twentynine') {
+    const g = build(style, playerCount, twentyNineLayout(playerCount));
+    return anyWayUp && aspect < 1 ? rotateBoard(g) : g;
+  }
+  if (style === 'spiral') {
+    const g = build(style, playerCount, spiralLayout(playerCount));
+    return aspect > 1 ? rotateBoard(g) : g;
+  }
   let best: BoardGeometry | null = null;
   for (const rows of [4, 6, 8]) {
     const g = build(style, playerCount, serpentineLayout(playerCount, rows));

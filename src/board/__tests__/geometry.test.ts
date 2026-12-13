@@ -30,6 +30,20 @@ describe.each(BOARD_STYLES.map((s) => s.value))('%s board', (style) => {
     }
   });
 
+  it.each([2, 3])('keeps separate stretches of track apart for %i players', (players) => {
+    for (const aspect of [0.6, 1.8]) {
+      const g = createBoard(style, players, aspect);
+      const pts = g.trackPath;
+      const s = [0];
+      for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + dist(pts[i], pts[i - 1]));
+      let min = Infinity;
+      for (let i = 0; i < pts.length; i += 2)
+        for (let j = i + 2; j < pts.length; j += 2)
+          if (s[j] - s[i] > g.bandWidth * 3) min = Math.min(min, dist(pts[i], pts[j]));
+      expect(min).toBeGreaterThan(g.bandWidth + 0.3);
+    }
+  });
+
   it('finds the nearest hole for a point on the lane', () => {
     const g = createBoard(style, 3);
     for (const pos of [0, 1, 37, 60, 61, 120, 121]) {
@@ -42,4 +56,17 @@ it('street layout picks more rows for tall spaces', () => {
   const wide = createBoard('serpentine', 2, 2);
   const tall = createBoard('serpentine', 2, 0.5);
   expect(tall.height / tall.width).toBeGreaterThan(wide.height / wide.width);
+});
+
+it('spiral lies lengthwise along the longer side', () => {
+  const tall = createBoard('spiral', 2, 0.5);
+  const wide = createBoard('spiral', 2, 2);
+  expect(tall.height).toBeGreaterThan(tall.width * 2);
+  expect(wide.width).toBeGreaterThan(wide.height * 2);
+});
+
+it('29 stays upright unless the board can be any way up', () => {
+  expect(createBoard('twentynine', 2, 0.5).width).toBeGreaterThan(createBoard('twentynine', 2, 0.5).height);
+  const flat = createBoard('twentynine', 2, 0.5, true);
+  expect(flat.height).toBeGreaterThan(flat.width);
 });

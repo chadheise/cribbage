@@ -3,50 +3,46 @@ import { useStore } from '../state/store';
 
 export interface Theme {
   dark: boolean;
+  /** Screen background: the board surface itself. */
   bg: string;
+  /** Raised surfaces: settings cards, the win banner. */
   surface: string;
   surfaceAlt: string;
   text: string;
   muted: string;
   border: string;
-  board: string;
-  boardEdge: string;
   track: string;
+  laneTint: number;
   hole: string;
   skunk: string;
-  accent: string;
 }
 
 const light: Theme = {
   dark: false,
-  bg: '#F3EEE5',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EDE6DA',
-  text: '#1F1B17',
-  muted: '#6F665C',
-  border: '#E0D6C6',
-  board: '#DDBE8E',
-  boardEdge: '#B9946A',
-  track: '#CDAA78',
-  hole: '#4E3B27',
+  bg: '#E6CB9F',
+  surface: '#EFDAB6',
+  surfaceAlt: '#DDBE8E',
+  text: '#3B2A19',
+  muted: '#7D6248',
+  border: '#CDAA78',
+  track: '#D8B683',
+  laneTint: 0.22,
+  hole: '#4A3522',
   skunk: '#A33A3A',
-  accent: '#1F1B17',
 };
 
 const dark: Theme = {
   dark: true,
-  bg: '#121110',
-  surface: '#1D1B19',
-  surfaceAlt: '#2A2724',
-  text: '#F2EEE8',
-  muted: '#A29A8F',
-  border: '#2F2B27',
-  board: '#3B2F25',
-  boardEdge: '#57463A',
-  track: '#33281F',
-  hole: '#0D0A07',
+  bg: '#241C16',
+  surface: '#30261E',
+  surfaceAlt: '#3F3227',
+  text: '#F0E5D6',
+  muted: '#AE9A84',
+  border: '#46382B',
+  track: '#30261D',
+  laneTint: 0.28,
+  hole: '#0B0806',
   skunk: '#D06A6A',
-  accent: '#F2EEE8',
 };
 
 export function useTheme(): Theme {
