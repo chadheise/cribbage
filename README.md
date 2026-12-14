@@ -40,11 +40,34 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 
 ```bash
 npm install          # also copies Skia's web runtime into public/
-npx expo start       # then press i (iOS simulator), a (Android) or scan the QR code
+npx expo start       # then press i (iOS simulator), a (Android emulator) or scan the QR code
 npm run web          # run in a browser
 ```
 
-The app uses only modules bundled with Expo SDK 58, so it should run in Expo Go. If Expo Go on your device is a different SDK version, make a development build instead: `npx expo run:ios`, `npx expo run:android`, or `npx eas-cli build --profile development`.
+The app is locked to one landscape direction (it doesn't flip when the phone turns), so turn the device sideways or lay it flat once it loads.
+
+### On your phone with Expo Go
+
+The app uses only modules bundled with Expo SDK 58, so it runs in Expo Go without a native build.
+
+1. Install **Expo Go** from the App Store or Play Store. It must support SDK 58.
+2. Run `npx expo start` in the project folder.
+3. Scan the QR code in the terminal: with the Camera app on iPhone, or from inside Expo Go on Android.
+4. The phone and computer must be on the same Wi-Fi network. If they can't connect (a guest or work network, say), use `npx expo start --tunnel`.
+
+Saved changes reload on the phone automatically.
+
+### On your phone with a development build
+
+Use a development build if your Expo Go is a different SDK version, or once the app adds a library that Expo Go doesn't include.
+
+- **Locally, with the phone connected by cable:** `npx expo run:ios --device` (needs Xcode) or `npx expo run:android --device` (needs Android Studio and USB debugging turned on).
+- **In the cloud with EAS, no Xcode needed:**
+  1. `npx eas-cli@latest login`, then `npx eas-cli@latest build:configure` to create `eas.json`.
+  2. `npx eas-cli@latest build --profile development --platform ios` (or `android`).
+  3. Install the build from the link EAS gives you, then run `npx expo start` and open the project in the installed app.
+
+An iOS build for a physical iPhone needs a paid Apple Developer account, and the iPhone must be registered with `npx eas-cli@latest device:create`. Set your own bundle identifier first (see [TODO.md](TODO.md)).
 
 ## Development
 
@@ -66,4 +89,4 @@ To add a board layout, write a function in `geometry.ts` that returns a centre l
 
 ## Releasing
 
-Before publishing, set your own bundle identifier and package name in `app.json` (currently `com.example.cribbageboard`), and replace the template icons in `assets/`. Build with EAS: `npx eas-cli build`.
+See [TODO.md](TODO.md) for the steps still needed before the app can ship to the App Store and Google Play.
