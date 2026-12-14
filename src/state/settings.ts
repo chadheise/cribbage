@@ -8,7 +8,6 @@ export interface Settings {
   colors: string[];
   boardStyle: BoardStyle;
   theme: ThemePref;
-  progressFill: boolean;
   haptics: boolean;
   cribMarker: boolean;
 }
@@ -28,7 +27,6 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: [PEG_COLORS[0].value, PEG_COLORS[1].value, PEG_COLORS[2].value],
   boardStyle: 'spiral',
   theme: 'system',
-  progressFill: true,
   haptics: true,
   cribMarker: false,
 };

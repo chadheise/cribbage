@@ -12,7 +12,11 @@ export interface Theme {
   muted: string;
   border: string;
   track: string;
+  /** Outline around the track, so it stands off the background. */
+  trackEdge: string;
   laneTint: number;
+  /** Opacity of the progress fill drawn over a lane. */
+  fillOpacity: number;
   hole: string;
   skunk: string;
 }
@@ -25,22 +29,26 @@ const light: Theme = {
   text: '#3B2A19',
   muted: '#7D6248',
   border: '#CDAA78',
-  track: '#D8B683',
+  track: '#FCF5E8',
+  trackEdge: '#A27A4C',
   laneTint: 0.22,
+  fillOpacity: 0.95,
   hole: '#4A3522',
   skunk: '#A33A3A',
 };
 
 const dark: Theme = {
   dark: true,
-  bg: '#241C16',
+  bg: '#1C1510',
   surface: '#30261E',
   surfaceAlt: '#3F3227',
   text: '#F0E5D6',
   muted: '#AE9A84',
   border: '#46382B',
-  track: '#30261D',
-  laneTint: 0.28,
+  track: '#A08A72',
+  trackEdge: '#CDB497',
+  laneTint: 0.3,
+  fillOpacity: 1,
   hole: '#0B0806',
   skunk: '#D06A6A',
 };

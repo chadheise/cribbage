@@ -20,7 +20,6 @@ interface Props {
   geo: BoardGeometry;
   pegs: Pegs[];
   colors: string[];
-  progressFill: boolean;
   theme: Theme;
   locked: boolean;
   onMovePeg: (player: number, peg: PegName, target: number) => void;
@@ -60,7 +59,7 @@ function circles(points: Pt[], r: number): SkPath {
 }
 
 export function Board(props: Props) {
-  const { geo, pegs, colors, progressFill, theme, locked, onMovePeg } = props;
+  const { geo, pegs, colors, theme, locked, onMovePeg } = props;
   const playerCount = geo.playerCount;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
@@ -180,10 +179,16 @@ export function Board(props: Props) {
           <Canvas style={styles.fill}>
             <Group transform={[{ translateX: offX }, { translateY: offY }, { scale }]}>
               <BoardBase geo={geo} theme={theme} colors={colors} />
-              {progressFill &&
-                players.map((player) => (
-                  <ProgressFill key={player} geo={geo} player={player} color={colors[player]} pegs={anim[player]} />
-                ))}
+              {players.map((player) => (
+                <ProgressFill
+                  key={player}
+                  geo={geo}
+                  player={player}
+                  color={colors[player]}
+                  opacity={theme.fillOpacity}
+                  pegs={anim[player]}
+                />
+              ))}
               <BoardHoles geo={geo} theme={theme} />
               {players.map((player) => {
                 const dragging = drag?.player === player ? drag.peg : null;
@@ -224,6 +229,14 @@ const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGe
   const lanes = useMemo(() => geo.lanePaths.map((l) => pathFrom(l.slice(0, -1))), [geo]);
   return (
     <Group>
+      <Path
+        path={track}
+        color={theme.trackEdge}
+        style="stroke"
+        strokeWidth={geo.bandWidth + 0.35}
+        strokeCap="round"
+        strokeJoin="round"
+      />
       <Path path={track} color={theme.track} style="stroke" strokeWidth={geo.bandWidth} strokeCap="round" strokeJoin="round" />
       {lanes.map((lane, i) => (
         <Path
@@ -254,7 +267,7 @@ const BoardHoles = memo(function BoardHoles({ geo, theme }: { geo: BoardGeometry
       <Path path={holes} color={theme.hole} />
       <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.track} />
       <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.55} color={theme.hole} />
-      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.border} style="stroke" strokeWidth={0.12} />
+      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.trackEdge} style="stroke" strokeWidth={0.12} />
     </Group>
   );
 });
@@ -263,11 +276,12 @@ interface FillProps {
   geo: BoardGeometry;
   player: number;
   color: string;
+  opacity: number;
   pegs: [SharedValue<number>, SharedValue<number>];
 }
 
 /** Colours the player's lane from the start up to their front peg, like a progress bar. */
-function ProgressFill({ geo, player, color, pegs: [a, b] }: FillProps) {
+function ProgressFill({ geo, player, color, opacity, pegs: [a, b] }: FillProps) {
   const lane = useMemo(() => pathFrom(geo.lanePaths[player]), [geo, player]);
   const progress = geo.laneProgress[player];
   const end = useDerivedValue(() => {
@@ -280,7 +294,7 @@ function ProgressFill({ geo, player, color, pegs: [a, b] }: FillProps) {
     <Path
       path={lane}
       color={color}
-      opacity={0.6}
+      opacity={opacity}
       style="stroke"
       strokeWidth={1.0}
       strokeCap="round"

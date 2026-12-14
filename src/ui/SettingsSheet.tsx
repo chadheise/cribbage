@@ -105,12 +105,6 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
             />
             <Toggle
               theme={theme}
-              label="Fill track as score grows"
-              value={settings.progressFill}
-              onChange={(progressFill) => updateSettings({ progressFill })}
-            />
-            <Toggle
-              theme={theme}
               label="Show crib marker"
               value={settings.cribMarker}
               onChange={(cribMarker) => updateSettings({ cribMarker })}

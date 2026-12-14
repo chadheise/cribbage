@@ -14,13 +14,36 @@ describe('computeLayout', () => {
     expect(two.arrangement).toBe('long');
     expect(two.regions).toMatchObject({ top: [1], bottom: [0] });
     expect(two.geo.width).toBeGreaterThan(two.geo.height * 2);
-    expect(computeLayout(760, 360, 3, 'spiral').regions).toMatchObject({ top: [1, 2], bottom: [0] });
   });
 
-  it('seats players at the short edges when that makes the board bigger', () => {
+  it('seats a third spiral player at the right short edge, clockwise from player 1', () => {
+    const three = computeLayout(760, 360, 3, 'spiral');
+    expect(three.arrangement).toBe('wrap');
+    expect(three.regions).toMatchObject({ top: [1], bottom: [0], left: [], right: [2] });
+  });
+
+  it('stands the 29 upright for two players, with a column of controls either side', () => {
     const l = computeLayout(760, 360, 2, 'twentynine');
-    expect(l.arrangement).toBe('short');
-    expect(l.regions).toMatchObject({ left: [0], right: [1] });
+    expect(l.arrangement).toBe('stack');
+    // Each column is on its player's right: player 1 (bottom) right, player 2 (top) left.
+    expect(l.regions).toMatchObject({ left: [1], right: [0] });
+    // Upright: the numerals read across the screen, wider than tall.
+    expect(l.geo.width).toBeGreaterThan(l.geo.height);
+  });
+
+  it('gives the street board priority over big controls', () => {
+    const street = computeLayout(760, 360, 2, 'serpentine');
+    const spiral = computeLayout(760, 360, 2, 'spiral');
+    expect(street.arrangement).toBe('long');
+    expect(street.size).toBeLessThan(spiral.size);
+  });
+
+  it('seats three players at the bottom and short edges when that makes the board bigger', () => {
+    for (const style of ['serpentine', 'twentynine'] as BoardStyle[]) {
+      const l = computeLayout(760, 360, 3, style);
+      expect(l.arrangement).toBe('short');
+      expect(l.regions).toMatchObject({ bottom: [0], left: [1], right: [2] });
+    }
   });
 
   it.each(Object.entries(screens))('gives every player a seat and a usable board on a %s', (_, [W, H]) => {

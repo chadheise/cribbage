@@ -42,11 +42,11 @@ export function HandBadge({ hand, color, size: s }: Props) {
       accessibilityLabel={hand === null ? undefined : `Hand ${format(hand)}`}
       style={[
         styles.badge,
-        { backgroundColor: color, borderRadius: 9 * s, paddingHorizontal: 7 * s, paddingVertical: 2 * s },
+        { backgroundColor: color, borderRadius: 11 * s, paddingHorizontal: 8 * s, paddingVertical: 2 * s },
         style,
       ]}
     >
-      <Text style={[styles.text, { fontSize: 18 * s, lineHeight: 22 * s }]}>{format(last)}</Text>
+      <Text style={[styles.text, { fontSize: 22 * s, lineHeight: 27 * s }]}>{format(last)}</Text>
     </Animated.View>
   );
 }

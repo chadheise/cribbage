@@ -18,12 +18,17 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
 - **One surface, made for the table:** the app runs in landscape with the phone lying flat between players. The whole screen is the board, with each lane tinted in its player's colour.
-  - Each player's score and buttons sit at their edge of the screen, facing them. Player 1 is at the bottom and the others face them from across the table.
-  - Every seat also has a small card listing all players' scores, facing that player, so nobody has to read scores upside down.
-  - With 3 players on three different edges, the bottom player is centred on their edge.
-  - The app uses whichever edges leave the biggest board. The long spiral always uses the long edges, with the second player, or the second and third, across the top. The nearly square "29", and the street board with 3 players, seat players at the short edges instead.
-- **Progress fill** (on by default): colours each lane as the score grows.
-- **Optional crib marker:** tap it to pass the crib.
+  - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
+  - Every seat also has a card listing all players' scores, facing that player, so nobody has to read scores upside down.
+  - Where the controls go depends on the board:
+
+    | Board | 2 players | 3 players |
+    | --- | --- | --- |
+    | Spiral | Long edges: player 1 at the bottom, player 2 at the top | Player 1 at the bottom, player 2 at the top, player 3 at the right short edge |
+    | Street | Long edges, with smaller controls so the board fills more of the screen | Player 1 centred at the bottom, the others at the short edges (long edges on small phones) |
+    | 29 | The 29 stands upright between players at the long edges, with a column of controls either side, on each player's right: name and score, then buttons, then the score card. Player 2's column is turned to face the top | As for the street board |
+- **Progress fill:** each lane fills with its player's colour as the score grows.
+- **Optional crib marker:** tap it to pass the crib. It passes clockwise around the table.
 - **Light, dark or system theme.**
 - **Winning:**
   - The game ends at 121, with skunk (under 91) and double-skunk (under 61) callouts.

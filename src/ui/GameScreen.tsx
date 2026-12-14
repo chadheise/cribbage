@@ -49,20 +49,21 @@ export function GameScreen() {
   const names = players.map((i) => displayName(settings, i));
   const gameOver = game.winner !== null;
 
-  const PAD = 8;
+  const PAD = 6;
   const W = width - insets.left - insets.right - 2 * PAD;
   const H = height - insets.top - insets.bottom - 2 * PAD;
   const layout = useMemo(
     () => computeLayout(W, H, n, settings.boardStyle),
     [W, H, n, settings.boardStyle],
   );
-  const { size, regions } = layout;
-  // Three players on three different edges: the bottom player is centred on their edge.
-  const centred = regions.left.length > 0 && regions.right.length > 0 && regions.bottom.length > 0;
+  const { size, regions, arrangement } = layout;
+  // Players at the bottom and both short edges: the bottom player is centred on their edge.
+  const centred = arrangement === 'short';
 
-  const controls = (i: number) => (
+  const controls = (i: number, stacked = false) => (
     <PlayerControls
       key={i}
+      stacked={stacked}
       name={names[i]}
       color={settings.colors[i]}
       score={game.pegs[i].front}
@@ -78,8 +79,8 @@ export function GameScreen() {
     />
   );
 
-  const tools = (direction: 'row' | 'column') => (
-    <View style={[styles.tools, { flexDirection: direction }]}>
+  const tools = (
+    <View style={styles.tools}>
       <IconButton
         icon="arrow-undo"
         label="Undo"
@@ -98,7 +99,6 @@ export function GameScreen() {
         geo={layout.geo}
         pegs={game.pegs}
         colors={settings.colors}
-        progressFill={settings.progressFill}
         theme={theme}
         locked={gameOver}
         onMovePeg={actions.movePeg}
@@ -115,7 +115,7 @@ export function GameScreen() {
   );
 
   // A strip of controls along a long edge, with the score card between the players.
-  const strip = (ids: number[], withTools: boolean, flipped = false) => {
+  const strip = (ids: number[], withTools: boolean, flipped = false, reversed = false) => {
     if (ids.length === 0) return null;
     // When every edge has a player, centre the bottom one with the card and tools either side.
     if (centred && withTools) {
@@ -125,16 +125,16 @@ export function GameScreen() {
         <View style={styles.strip}>
           <View style={[side, styles.sideStart]}>{scoreboard}</View>
           {controls(ids[0])}
-          <View style={[side, styles.sideEnd]}>{tools('row')}</View>
+          <View style={[side, styles.sideEnd]}>{tools}</View>
         </View>
       );
     }
     return (
-      <View style={[styles.strip, flipped && styles.flipped]}>
+      <View style={[styles.strip, flipped && styles.flipped, reversed && styles.reversed]}>
         {controls(ids[0])}
         {scoreboard}
         {ids.slice(1).map((i) => controls(i))}
-        {withTools && tools('row')}
+        {withTools && tools}
         {/* A lone player across the table gets the card mid-edge too, like player 1. */}
         {!withTools && ids.length === 1 && <View style={{ width: CLUSTER.tools.long * size }} />}
       </View>
@@ -142,7 +142,7 @@ export function GameScreen() {
   };
 
   // Controls (and the score card) turned a quarter turn, for players at the short edges.
-  const sideSeat = (i: number | undefined, angle: 90 | -90, withTools: boolean) => {
+  const sideSeat = (i: number | undefined, angle: 90 | -90) => {
     if (i === undefined) return null;
     const w = (CLUSTER.row.w + CLUSTER.scoreboard.w) * size + CLUSTER.gap;
     const h = CLUSTER.row.h * size;
@@ -166,24 +166,58 @@ export function GameScreen() {
             {scoreboard}
           </View>
         </View>
-        {withTools && tools('column')}
       </View>
     );
   };
 
-  // With no bottom strip (two players at the short edges), undo and settings sit by player 1.
-  const toolsInSeat = regions.bottom.length === 0;
-  const content = (
-    <View style={styles.column}>
-      {strip(regions.top, false, true)}
-      <View style={styles.row}>
-        {sideSeat(regions.left[0], 90, toolsInSeat)}
-        {board}
-        {sideSeat(regions.right[0], -90, false)}
-      </View>
-      {strip(regions.bottom, true)}
+  // A column of one player's controls in three rows: name and score, buttons, score card.
+  const stackedSeat = (i: number, flipped: boolean) => (
+    <View style={[styles.stackSeat, flipped && styles.flipped]}>
+      {controls(i, true)}
+      {scoreboard}
     </View>
   );
+
+  let content;
+  if (arrangement === 'stack') {
+    // The 29 stands upright between columns of controls, each on its player's right:
+    // player 1 (bottom) on the right, player 2 (top) on the left, turned to face the top.
+    content = (
+      <View style={styles.row}>
+        <View style={[styles.stackColumn, { justifyContent: 'space-between' }]}>
+          {stackedSeat(regions.left[0], true)}
+          {tools}
+        </View>
+        {board}
+        <View style={[styles.stackColumn, { justifyContent: 'flex-end' }]}>{stackedSeat(regions.right[0], false)}</View>
+      </View>
+    );
+  } else if (arrangement === 'wrap') {
+    // The short-edge seat runs the full height, beside both long-edge strips.
+    content = (
+      <View style={styles.row}>
+        <View style={styles.column}>
+          {/* The top player's controls sit at their right end, away from the side seat. */}
+          {strip(regions.top, false, true, true)}
+          {board}
+          {strip(regions.bottom, true)}
+        </View>
+        {sideSeat(regions.right[0], -90)}
+      </View>
+    );
+  } else {
+    content = (
+      <View style={styles.column}>
+        {strip(regions.top, false, true)}
+        <View style={styles.row}>
+          {sideSeat(regions.left[0], 90)}
+          {board}
+          {sideSeat(regions.right[0], -90)}
+        </View>
+        {strip(regions.bottom, true)}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -234,7 +268,7 @@ function IconButton(props: {
       accessibilityLabel={props.label}
       style={({ pressed }) => [styles.iconButton, { opacity: props.disabled ? 0.3 : pressed ? 0.5 : 1 }]}
     >
-      <Ionicons name={props.icon} size={Math.round(26 * props.size)} color={props.theme.muted} />
+      <Ionicons name={props.icon} size={Math.round(34 * props.size)} color={props.theme.muted} />
     </Pressable>
   );
 }
@@ -260,6 +294,9 @@ const styles = StyleSheet.create({
   sideEnd: { alignItems: 'flex-end' },
   seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   flipped: { transform: [{ rotate: '180deg' }] },
-  tools: { alignItems: 'center', justifyContent: 'center', gap: 4 },
-  iconButton: { padding: 8 },
+  reversed: { flexDirection: 'row-reverse' },
+  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  stackColumn: { alignItems: 'center' },
+  stackSeat: { alignItems: 'center', gap: CLUSTER.gap },
+  iconButton: { padding: 10 },
 });
