@@ -297,14 +297,16 @@ function smoothCurve(points: Pt[]): Pt[] {
 // Centre line of the "29" track, traced from a classic 29 board (design units).
 const TWENTY_NINE: [number, number][] = [
   [8, 31], [7, 19], [13, 9], [24, 4], [35, 6], [42, 14], [42, 25], [37, 34],
-  [29, 42], [20, 50], [12, 58], [9, 65], [15, 70], [27, 71], [42, 71], [57, 71],
-  [71, 70], [83, 67], [91, 60], [94, 49], [95, 36], [94, 22], [90, 11], [82, 5],
+  [29, 42], [21, 49], [14, 55], [8, 62], [5, 70], [9, 77], [18, 79], [28, 76],
+  [38, 73], [50, 74], [62, 74], [74, 71], [84, 65], [91, 55], [94, 44], [95, 32],
+  [94, 20], [89, 10], [82, 5],
   [72, 4], [63, 7], [57, 14], [55, 24], [56, 34], [61, 42], [69, 46], [77, 44],
 ];
 
 /**
- * A track shaped like the numerals "29" (the best cribbage hand): a looping 2 that sweeps
- * down into a long base, then up the 9's stem, around its bowl and into the game hole.
+ * A track shaped like the numerals "29" (the best cribbage hand): a looping 2 that curls
+ * at its foot like a cursive 2, its tail sweeping up into the 9's stem, round the bowl
+ * and into the game hole.
  */
 function twentyNineLayout(players: number): Layout {
   const design = smoothCurve(TWENTY_NINE.map(([x, y]) => ({ x, y })));
