@@ -32,6 +32,7 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/state/`: Zustand store persisted to AsyncStorage, plus settings types.
 - `src/ui/layout.ts`: pure function choosing which screen edges hold the player controls (unit tested). The app is landscape-only, for a phone lying flat between players.
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
+- `modules/orientation-lock/`: local Expo module (iOS) that stops the screen turning on iOS 26+, where `lockAsync` and `requireFullScreen` are no longer binding. After changing it, run `npx pod-install`.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
 
 Keep game rules and geometry free of React so they stay testable. Run `npm test`, `npm run typecheck` and `npm run lint`.

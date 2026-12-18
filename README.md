@@ -44,7 +44,7 @@ npx expo start       # then press i (iOS simulator), a (Android emulator) or sca
 npm run web          # run in a browser
 ```
 
-The app is locked to one landscape direction (it doesn't flip when the phone turns), so turn the device sideways or lay it flat once it loads.
+The app is locked to landscape and doesn't turn with the device, so turn the device sideways once it loads, then lay it flat. From iOS 27 the system ignores the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still from the moment it's in landscape. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
 
 ### On your phone with Expo Go
 
@@ -67,7 +67,60 @@ Use a development build if your Expo Go is a different SDK version, or once the 
   2. `npx eas-cli@latest build --profile development --platform ios` (or `android`).
   3. Install the build from the link EAS gives you, then run `npx expo start` and open the project in the installed app.
 
-An iOS build for a physical iPhone needs a paid Apple Developer account, and the iPhone must be registered with `npx eas-cli@latest device:create`. Set your own bundle identifier first (see [TODO.md](TODO.md)).
+An EAS build for a physical iPhone needs a paid Apple Developer account, and the iPhone must be registered with `npx eas-cli@latest device:create`. Set your own bundle identifier first (see [TODO.md](TODO.md)).
+
+### On your own iPhone or iPad with a free Apple ID
+
+This builds a standalone copy of the app on your Mac and installs it on your own device, without a paid Apple Developer account. You need a Mac with Xcode and a cable for the device.
+
+The free route has limits:
+
+- **The app stops working after 7 days.** Plug the device in and build again to renew it. Installing over the top keeps your saved games; deleting the app first erases them.
+- It installs only on devices you connect to your own Mac, and a free account can have at most 3 such apps at once.
+- It can't use TestFlight or share the app with others. Both need the paid Apple Developer Program ($99 a year).
+
+#### One-time Xcode setup
+
+1. Open Xcode, go to **Settings → Accounts**, click **+**, choose **Apple ID** and sign in. Xcode creates a free **Personal Team** for you.
+2. Optionally, set your own `ios.bundleIdentifier` in [app.json](app.json) in place of the placeholder `com.example.cribbageboard` (see [TODO.md](TODO.md)). Do it before your first install: changing it later makes iOS treat the app as a new app, and saved games won't carry over.
+
+#### One-time setup on each iPhone or iPad
+
+1. Connect the device to the Mac with a cable, unlock it, and tap **Trust** when it asks.
+2. Turn on **Developer Mode**: **Settings → Privacy & Security → Developer Mode**. Restart the device when asked, then unlock it and tap **Turn On** to confirm. If the option isn't there, open Xcode's **Window → Devices and Simulators** with the device plugged in, and it will appear.
+
+#### Build and install
+
+With the device plugged in and unlocked, run this in the project folder:
+
+```bash
+npx expo run:ios --device --configuration Release
+```
+
+Pick your device from the list. The command generates the `ios/` folder, which is ignored by git and regenerated as needed, so don't edit it by hand. `--configuration Release` packs the JavaScript into the app so it runs on its own. Without it you get a debug build, which only works while `npx expo start` is running on your Mac.
+
+**The first build stops and asks you to set up Xcode signing** ([Expo's guide](https://github.com/expo/fyi/blob/main/setup-xcode-signing.md)):
+
+1. Open `ios/CribbageBoard.xcworkspace` in Xcode.
+2. Select the **CribbageBoard** project in the navigator, then the **CribbageBoard** target, then the **Signing & Capabilities** tab.
+3. Tick **Automatically manage signing** and choose your **Personal Team** under **Team**.
+4. Run the build command again.
+
+You only have to do this again if the `ios/` folder is regenerated.
+
+**Adding a second device (an iPad, say):** the signing profile covers only the devices Xcode already knew about. Do the device setup above for the new device. Then, in `ios/CribbageBoard.xcworkspace`, choose the new device as the run destination at the top of the window and press **Run** (⌘R), or click **Register Device** / **Try Again** on the **Signing & Capabilities** tab if it offers one. Xcode adds the device to the profile, and the build command works for it from then on.
+
+#### Trust the app on the device
+
+The first time you open the app, iOS blocks it. Go to **Settings → General → VPN & Device Management**, tap your Apple ID under **Developer App**, and tap **Trust**. After that the app opens normally.
+
+#### Troubleshooting
+
+- **`Timed out waiting for all destinations matching the provided destination specifier to become available`** (xcodebuild error code 70): the log further down shows the device with `error:Developer Mode disabled`. Turn on Developer Mode, restart the device, and confirm the prompt that appears afterwards.
+- **`Provisioning profile ... doesn't include the currently selected device`** (error code 65): the device isn't in the signing profile yet. See *Adding a second device* above. If Xcode still won't add it, go to **Xcode → Settings → Accounts**, select your Personal Team, click **Download Manual Profiles**, and try again.
+- **Repeated "codesign wants to access key … in your keychain" popups:** enter your Mac login password (the one you use to unlock the Mac, not your Apple ID password) and click **Always Allow**, not **Allow**. The build signs many frameworks, so **Allow** asks again for each one. If your Mac password isn't accepted, your login keychain has an older password. In **Keychain Access**, find the **Apple Development** key under **login → Keys**, open **Get Info → Access Control**, and choose **Allow all applications to access this item**.
+- **The device isn't listed:** unlock it, check that you tapped **Trust**, and check that Developer Mode is on.
+- **Odd path or CocoaPods errors:** CocoaPods and Xcode build scripts sometimes break on folder paths with spaces, such as a project kept in iCloud Drive. iCloud may also try to sync the large `ios/` build folder. Clone the repo to a plain local folder, such as `~/dev/cribbage`, and build from there.
 
 ## Development
 

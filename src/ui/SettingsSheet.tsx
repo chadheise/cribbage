@@ -65,19 +65,19 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
                   style={[styles.input, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]}
                 />
                 <View style={styles.swatches}>
-                  {PEG_COLORS.map((c) => {
-                    const selected = settings.colors[i] === c.value;
+                  {PEG_COLORS.map(({ name, value: color }) => {
+                    const selected = settings.colors[i] === color;
                     return (
                       <Pressable
-                        key={c.value}
-                        onPress={() => setColor(i, c.value)}
+                        key={color}
+                        onPress={() => setColor(i, color)}
                         hitSlop={4}
                         accessibilityRole="button"
-                        accessibilityLabel={`${c.name} pegs for player ${i + 1}`}
+                        accessibilityLabel={`${name} pegs for player ${i + 1}`}
                         accessibilityState={{ selected }}
                         style={[
                           styles.swatch,
-                          { backgroundColor: c.value, borderColor: selected ? theme.text : 'transparent' },
+                          { backgroundColor: color, borderColor: selected ? theme.text : 'transparent' },
                         ]}
                       />
                     );
