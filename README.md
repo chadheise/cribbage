@@ -44,7 +44,7 @@ npx expo start       # then press i (iOS simulator), a (Android emulator) or sca
 npm run web          # run in a browser
 ```
 
-The app is locked to one landscape direction (it doesn't flip when the phone turns), so turn the device sideways or lay it flat once it loads.
+The app is locked to landscape and doesn't turn with the device, so turn the device sideways once it loads, then lay it flat. From iOS 27 the system ignores the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still from the moment it's in landscape. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
 
 ### On your phone with Expo Go
 
