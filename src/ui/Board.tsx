@@ -4,11 +4,13 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
+  FINISH_RADIUS,
   fitScale,
   HOLE_RADIUS,
   nearestPosition,
   PEG_RADIUS,
   pegPoint,
+  TRACK_EDGE,
   type BoardGeometry,
   type Pt,
 } from '../board/geometry';
@@ -233,7 +235,7 @@ const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGe
         path={track}
         color={theme.trackEdge}
         style="stroke"
-        strokeWidth={geo.bandWidth + 0.35}
+        strokeWidth={geo.bandWidth + TRACK_EDGE}
         strokeCap="round"
         strokeJoin="round"
       />
@@ -265,9 +267,9 @@ const BoardHoles = memo(function BoardHoles({ geo, theme }: { geo: BoardGeometry
   return (
     <Group>
       <Path path={holes} color={theme.hole} />
-      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.track} />
+      <Circle cx={geo.finish.x} cy={geo.finish.y} r={FINISH_RADIUS} color={theme.track} />
       <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.55} color={theme.hole} />
-      <Circle cx={geo.finish.x} cy={geo.finish.y} r={0.95} color={theme.trackEdge} style="stroke" strokeWidth={0.12} />
+      <Circle cx={geo.finish.x} cy={geo.finish.y} r={FINISH_RADIUS} color={theme.trackEdge} style="stroke" strokeWidth={0.12} />
     </Group>
   );
 });
@@ -280,13 +282,16 @@ interface FillProps {
   pegs: [SharedValue<number>, SharedValue<number>];
 }
 
-/** Colours the player's lane from the start up to their front peg, like a progress bar. */
+/**
+ * Colours the player's lane from the start up to their front peg, like a progress bar.
+ * It stops at hole 120, so it never bridges the gap to the detached game hole.
+ */
 function ProgressFill({ geo, player, color, opacity, pegs: [a, b] }: FillProps) {
   const lane = useMemo(() => pathFrom(geo.lanePaths[player]), [geo, player]);
   const progress = geo.laneProgress[player];
   const end = useDerivedValue(() => {
     const pos = Math.max(a.value, b.value);
-    const i = Math.max(0, Math.min(120, Math.floor(pos)));
+    const i = Math.max(0, Math.min(119, Math.floor(pos)));
     const t = Math.max(0, Math.min(1, pos - i));
     return progress[i] + (progress[i + 1] - progress[i]) * t;
   });

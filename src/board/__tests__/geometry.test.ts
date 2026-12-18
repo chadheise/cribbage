@@ -1,4 +1,4 @@
-import { BOARD_STYLES, createBoard, HOLE_RADIUS, nearestPosition, pegPoint } from '../geometry';
+import { BOARD_STYLES, createBoard, FINISH_RADIUS, HOLE_RADIUS, nearestPosition, pegPoint, TRACK_EDGE } from '../geometry';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -41,6 +41,15 @@ describe.each(BOARD_STYLES.map((s) => s.value))('%s board', (style) => {
         for (let j = i + 2; j < pts.length; j += 2)
           if (s[j] - s[i] > g.bandWidth * 3) min = Math.min(min, dist(pts[i], pts[j]));
       expect(min).toBeGreaterThan(g.bandWidth + 0.3);
+    }
+  });
+
+  it.each([2, 3])('detaches the game hole from the track for %i players', (players) => {
+    for (const aspect of [0.6, 1.8]) {
+      const g = createBoard(style, players, aspect);
+      const trackRadius = (g.bandWidth + TRACK_EDGE) / 2;
+      const gap = Math.min(...g.trackPath.map((p) => dist(p, g.finish))) - trackRadius - FINISH_RADIUS;
+      expect(gap).toBeGreaterThan(0.5);
     }
   });
 

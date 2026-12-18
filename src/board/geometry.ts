@@ -21,6 +21,11 @@ const LANE_SPACING = 1.25;
 const STEP = 0.2; // sampling step for curves
 export const HOLE_RADIUS = 0.3;
 export const PEG_RADIUS = 0.46;
+/** Outline drawn around the track band, as extra stroke width. */
+export const TRACK_EDGE = 0.35;
+/** Radius of the game hole's own pad, which stands apart from the track. */
+export const FINISH_RADIUS = 0.95;
+const FINISH_GAP = 0.7; // clear space between the track's rounded tip and the game hole pad
 
 export interface BoardGeometry {
   style: BoardStyle;
@@ -50,7 +55,6 @@ interface Layout {
   holeS: number[];
   compensated?: boolean;
   startS: [number, number];
-  finish: Pt;
 }
 
 // ---------- small vector helpers ----------
@@ -185,6 +189,11 @@ class Polyline {
 
 // ---------- layouts ----------
 
+/** Half the width of the painted track band. */
+const halfBand = (players: number) => ((players - 1) / 2) * LANE_SPACING + 0.75;
+/** Distance from the end of the track's centre line to the game hole, past the rounded tip. */
+const finishOffset = (players: number) => halfBand(players) + TRACK_EDGE / 2 + FINISH_GAP + FINISH_RADIUS;
+
 const maxLaneOffset = (players: number) => ((players - 1) / 2) * LANE_SPACING + HOLE_RADIUS;
 
 /**
@@ -202,7 +211,8 @@ function spiralLayout(players: number): Layout {
   const x4 = x2 + 2 * rb; // right column
   const R = x4 / 2; // radius of the top arc
   const arcAtX2 = -Math.sqrt(Math.max(0, R * R - (x2 - R) ** 2));
-  const midTop = arcAtX2 + pitch + 1.2; // the middle column stops short of the top arc
+  // The middle column stops short of the top arc, leaving room for the game hole between them.
+  const midTop = arcAtX2 + 2 * finishOffset(players) + 0.6;
   const make = (L: number) =>
     new PathBuilder()
       .moveTo({ x: 0, y: L + rb - 3.2 })
@@ -227,7 +237,6 @@ function spiralLayout(players: number): Layout {
     holeS: offsets.map((o) => o + 0.6),
     compensated: true,
     startS: [-1.5, -2.9],
-    finish: { x: x2, y: midTop - 1.8 },
   };
 }
 
@@ -259,13 +268,10 @@ function serpentineLayout(players: number, rows: number): Layout {
     }
   }
   const center = b.pts;
-  const endLtr = (rows - 1) % 2 === 0;
-  const lastY = (rows - 1) * pitch;
   return {
     center,
     holeS,
     startS: [margin - 1.7, margin - 2.8],
-    finish: { x: endLtr ? xR + 1.0 : xL - 1.0, y: lastY },
   };
 }
 
@@ -319,14 +325,11 @@ function twentyNineLayout(players: number): Layout {
   }
   scale *= 1.003;
   const center = design.map((p) => mul(p, scale));
-  const end = center[center.length - 1];
-  const dir = norm(sub(end, center[center.length - 4]));
   return {
     center,
     holeS: offsets.map((o) => o + 0.6),
     compensated: true,
     startS: [-1.5, -2.9],
-    finish: add(end, mul(dir, 1.6)),
   };
 }
 
@@ -356,6 +359,11 @@ function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeom
   const lanePaths: Pt[][] = [];
   const laneProgress: number[][] = [];
   const lastS = layout.holeS[layout.holeS.length - 1];
+  const trackPath = [line.at(layout.startS[1] - 0.6).p, ...layout.center.filter((_, i) => line.s[i] <= lastS + 0.6)];
+
+  // The game hole stands on its own, straight ahead of the track's rounded tip.
+  const tip = trackPath[trackPath.length - 1];
+  const finish = add(tip, mul(norm(sub(tip, trackPath[trackPath.length - 4])), finishOffset(playerCount)));
 
   for (let p = 0; p < playerCount; p++) {
     const start: [Pt, Pt] = [at(layout.startS[0], p), at(layout.startS[1], p)];
@@ -367,7 +375,7 @@ function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeom
     for (let i = 0; i < line.s.length; i++) if (line.s[i] > layout.startS[0] && line.s[i] < lastS) sVals.push(line.s[i]);
     sVals.push(lastS);
     const pts = sVals.map((s) => at(s, p));
-    pts.push(layout.finish);
+    pts.push(finish);
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + len(sub(pts[i], pts[i - 1])));
     const total = cum[cum.length - 1];
@@ -381,17 +389,15 @@ function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeom
     laneProgress.push([0, ...layout.holeS.map((s) => lenAtS(s) / total), 1]);
   }
 
-  const half = ((playerCount - 1) / 2) * LANE_SPACING + 0.75;
+  const half = halfBand(playerCount);
   const skunkLines = [60, 90].map((h): [Pt, Pt] => {
     const s = (layout.holeS[h - 1] + layout.holeS[h]) / 2;
     const { p, n } = line.at(s);
     return [add(p, mul(n, half)), sub(p, mul(n, half))];
   });
 
-  const trackPath = [line.at(layout.startS[1] - 0.6).p, ...layout.center.filter((_, i) => line.s[i] <= lastS + 0.6)];
-
   // Normalise so the board's bounding box starts at (0, 0) with a margin.
-  const all = [...trackPath, layout.finish, ...holes.flat(), ...startHoles.flat()];
+  const all = [...trackPath, finish, ...holes.flat(), ...startHoles.flat()];
   const pad = half + 0.6;
   const minX = Math.min(...all.map((q) => q.x)) - pad;
   const minY = Math.min(...all.map((q) => q.y)) - pad;
@@ -408,7 +414,7 @@ function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeom
     trackPath: trackPath.map(shift),
     holes: holes.map((h) => h.map(shift)),
     startHoles: startHoles.map(([a, b]) => [shift(a), shift(b)]),
-    finish: shift(layout.finish),
+    finish: shift(finish),
     lanePaths: lanePaths.map((l) => l.map(shift)),
     laneProgress,
     skunkLines: skunkLines.map(([a, b]) => [shift(a), shift(b)]),
