@@ -9,17 +9,21 @@
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": true,
-      "bundleIdentifier": "com.example.cribbageboard"
+      "bundleIdentifier": "dev.nibblybits.cribbageboard",
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#4A301A",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.example.cribbageboard"
+      "package": "dev.nibblybits.cribbageboard"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -31,7 +35,20 @@
         {
           "initialOrientation": "LANDSCAPE_RIGHT"
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#E6CB9F",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#1C1510"
+          }
+        }
+      ],
+      "expo-font"
     ]
   }
 }

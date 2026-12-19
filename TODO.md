@@ -4,14 +4,11 @@ Steps still needed to publish to the App Store and Google Play.
 
 ## App identity
 
-- [ ] Replace the placeholder `com.example.cribbageboard` in `app.json` with your own reverse-domain ID (e.g. `com.yourname.cribbage`):
-  - `ios.bundleIdentifier`
-  - `android.package`
-
-  Pick it carefully: it can't change once the app is published.
+- [x] Set the app ID in `app.json` (`ios.bundleIdentifier` and `android.package`) to `dev.nibblybits.cribbageboard`. It can't change once the app is published.
 - [ ] Confirm the display name (`expo.name`, currently "Cribbage Board") and the `slug`.
-- [ ] Replace the template icons in `assets/`: `icon.png`, the three `android-icon-*.png` files, `favicon.png` and `splash-icon.png`.
-- [ ] Set up a splash screen. `splash-icon.png` exists but `app.json` doesn't use it yet. Check the SDK 58 docs for the current way to configure it.
+- [x] Replace the template icons in `assets/` (drawn by `npm run brand`).
+- [x] Set up a splash screen (`expo-splash-screen` in `app.json`).
+- [ ] Check the icon and splash screen on a real device, using a release build: development builds don't show the splash screen faithfully.
 
 ## Accounts
 
@@ -35,6 +32,7 @@ Steps still needed to publish to the App Store and Google Play.
 - [ ] Write a privacy policy and host it at a public URL. The app collects no data (it only saves to the device), so it can be short.
 - [ ] Fill in App Store Connect: description, keywords, category (Games › Board or Utilities), age rating and the App Privacy section ("Data not collected").
 - [ ] Fill in the Play Console: store listing, content rating questionnaire and the Data safety form.
+- [ ] Upload the Play Store icon, `assets/brand/play-store-icon.png`, and make the 1024 × 500 feature graphic.
 - [ ] Take landscape screenshots at the sizes each store requires (iPhone, iPad and Android phone).
 
 ## Build and submit
