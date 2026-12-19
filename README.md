@@ -99,14 +99,16 @@ npx expo run:ios --device --configuration Release
 
 Pick your device from the list. The command generates the `ios/` folder, which is ignored by git and regenerated as needed, so don't edit it by hand. `--configuration Release` packs the JavaScript into the app so it runs on its own. Without it you get a debug build, which only works while `npx expo start` is running on your Mac.
 
-**The first build stops and asks you to set up Xcode signing** ([Expo's guide](https://github.com/expo/fyi/blob/main/setup-xcode-signing.md)):
+**Before the first build, choose your signing team in Xcode** ([Expo's guide](https://github.com/expo/fyi/blob/main/setup-xcode-signing.md)). If you skip this, the build stops and asks you to set up signing.
 
-1. Open `ios/CribbageBoard.xcworkspace` in Xcode.
-2. Select the **CribbageBoard** project in the navigator, then the **CribbageBoard** target, then the **Signing & Capabilities** tab.
-3. Tick **Automatically manage signing** and choose your **Personal Team** under **Team**.
-4. Run the build command again.
+1. If there's no `ios/` folder yet, create it with `npx expo prebuild --platform ios`.
+2. Run `open ios/CribbageBoard.xcworkspace`. Use the `.xcworkspace` file, not `.xcodeproj`.
+3. Click the blue **CribbageBoard** icon at the top of the left sidebar (press ⌘1 if the sidebar shows something else).
+4. Under **TARGETS** (not **PROJECT**), select **CribbageBoard**, then open the **Signing & Capabilities** tab.
+5. Tick **Automatically manage signing** and choose your team under **Team**. With a free Apple ID, it's your name followed by **(Personal Team)**. If it isn't listed, choose **Add an Account…** and sign in.
+6. When the errors on that tab clear, run the build command above.
 
-You only have to do this again if the `ios/` folder is regenerated.
+Running `npx expo prebuild` can clear the team, so check this tab again after using it.
 
 **Adding a second device (an iPad, say):** the signing profile covers only the devices Xcode already knew about. Do the device setup above for the new device. Then, in `ios/CribbageBoard.xcworkspace`, choose the new device as the run destination at the top of the window and press **Run** (⌘R), or click **Register Device** / **Try Again** on the **Signing & Capabilities** tab if it offers one. Xcode adds the device to the profile, and the build command works for it from then on.
 
@@ -119,6 +121,7 @@ The first time you open the app, iOS blocks it. Go to **Settings → General →
 - **`Timed out waiting for all destinations matching the provided destination specifier to become available`** (xcodebuild error code 70): the log further down shows the device with `error:Developer Mode disabled`. Turn on Developer Mode, restart the device, and confirm the prompt that appears afterwards.
 - **`Provisioning profile ... doesn't include the currently selected device`** (error code 65): the device isn't in the signing profile yet. See *Adding a second device* above. If Xcode still won't add it, go to **Xcode → Settings → Accounts**, select your Personal Team, click **Download Manual Profiles**, and try again.
 - **Repeated "codesign wants to access key … in your keychain" popups:** enter your Mac login password (the one you use to unlock the Mac, not your Apple ID password) and click **Always Allow**, not **Allow**. The build signs many frameworks, so **Allow** asks again for each one. If your Mac password isn't accepted, your login keychain has an older password. In **Keychain Access**, find the **Apple Development** key under **login → Keys**, open **Get Info → Access Control**, and choose **Allow all applications to access this item**.
+- **The signing tab says there are no devices, or the bundle identifier can't be registered:** for devices, plug in and unlock the phone, choose it as the run destination at the top of the window, then click **Try Again**. For the identifier, it belongs to another Apple team: choose the team that owns it, or set a different `ios.bundleIdentifier` in [app.json](app.json) and run `npx expo prebuild --platform ios`.
 - **The device isn't listed:** unlock it, check that you tapped **Trust**, and check that Developer Mode is on.
 - **Odd path or CocoaPods errors:** CocoaPods and Xcode build scripts sometimes break on folder paths with spaces, such as a project kept in iCloud Drive. iCloud may also try to sync the large `ios/` build folder. Clone the repo to a plain local folder, such as `~/dev/cribbage`, and build from there.
 
@@ -150,7 +153,7 @@ npm run brand        # needs Google Chrome
 
 App icons, the splash images and the favicon go in `assets/`; SVG logos and the Play Store icon go in `assets/brand/`. The wordmark is set in Fredoka SemiBold (SIL Open Font License).
 
-Icons and the splash screen are built into the native app. If you already have an `ios/` folder, run `npx expo prebuild --platform ios` before building again. If Xcode then asks for a signing team, choose it again as described above.
+Icons and the splash screen are built into the native app. If you already have an `ios/` folder, run `npx expo prebuild --platform ios` before building again. Then check the signing team in Xcode, as described in [Build and install](#build-and-install), because prebuild can clear it.
 
 ## Releasing
 
