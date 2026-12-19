@@ -34,6 +34,7 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
 - `modules/orientation-lock/`: local Expo module (iOS) that stops the screen turning on iOS 26+, where `lockAsync` and `requireFullScreen` are no longer binding. After changing it, run `npx pod-install`.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
+- `scripts/generate-brand.mjs`: draws the logo and renders all icons in `assets/` (`npm run brand`). Never edit those images by hand.
 
 Keep game rules and geometry free of React so they stay testable. Run `npm test`, `npm run typecheck` and `npm run lint`.
 
