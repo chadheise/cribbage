@@ -8,8 +8,6 @@ export interface Settings {
   colors: string[];
   boardStyle: BoardStyle;
   theme: ThemePref;
-  haptics: boolean;
-  cribMarker: boolean;
 }
 
 export const PEG_COLORS = [
@@ -27,8 +25,6 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: [PEG_COLORS[0].value, PEG_COLORS[1].value, PEG_COLORS[2].value],
   boardStyle: 'spiral',
   theme: 'system',
-  haptics: true,
-  cribMarker: false,
 };
 
 export const colorName = (value: string) => PEG_COLORS.find((c) => c.value === value)?.name ?? 'Player';

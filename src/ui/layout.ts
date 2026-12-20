@@ -12,7 +12,7 @@ import { createBoard, fitScale, type BoardGeometry, type BoardStyle } from '../b
  * - stack: the 29 stands upright between two players at the long edges, with a column
  *   of controls either side, each on its player's right: player 1's on the right facing
  *   the bottom, player 2's on the left turned to face the top. Each column stacks the
- *   name and score, the buttons, then the score card. The 29 with 2 players.
+ *   name and score, the buttons, then the score card with undo and redo. The 29 with 2 players.
  */
 export type Arrangement = 'long' | 'wrap' | 'short' | 'stack';
 
@@ -25,16 +25,52 @@ export interface ScreenLayout {
   regions: { top: number[]; bottom: number[]; left: number[]; right: number[] };
 }
 
+// Parts of one player's controls at size 1, in points.
+const BUTTON = 64;
+const BUTTON_GAP = 10;
+const HISTORY_BUTTON = 44;
+const INFO_W = 190; // fits a three-digit score beside a three-digit change
+const ROW_GAP = 12;
+const BUTTONS_W = 3 * BUTTON + 2 * BUTTON_GAP;
+const HISTORY_W = 2 * HISTORY_BUTTON;
+
+/** Width of the score card, sized for three-digit scores, with or without games won. */
+const cardWidth = (players: number, wins: boolean) => (players > 2 ? (wins ? 134 : 88) : wins ? 150 : 100);
+
 /** Control cluster footprints at size 1, in points. */
 export const CLUSTER = {
-  row: { w: 368, h: 80 },
-  /** The all-players score card shown at every seat. */
-  scoreboard: { w: 100 },
-  tools: { long: 112, short: 54 },
-  /** A player's controls stacked in three rows (name and score, buttons, score card). */
-  stacked: { w: 212, h: 240 },
+  button: BUTTON,
+  buttonGap: BUTTON_GAP,
+  historyButton: HISTORY_BUTTON,
+  info: { w: INFO_W },
+  /** Space between the parts of a player's controls (scales with size). */
+  rowGap: ROW_GAP,
+  /** A player's controls in one row: name and score, score buttons, undo and redo. */
+  row: { w: INFO_W + BUTTONS_W + HISTORY_W + 2 * ROW_GAP, h: 80 },
+  /**
+   * Two rows, for the short edges: name, score and score card, then the score buttons with
+   * undo and redo.
+   */
+  block: {
+    w: (players: number) => Math.max(INFO_W + ROW_GAP + cardWidth(players, true), BUTTONS_W + ROW_GAP + HISTORY_W),
+    h: 80 + 8 + BUTTON,
+  },
+  /**
+   * The all-players score card shown at every seat: each score, then games won. Layouts
+   * leave room for the wins from the start, so the controls don't resize at the first win.
+   */
+  scoreboard: { w: cardWidth },
+  /** The settings button. */
+  tools: { long: 54, short: 54 },
+  /** Three rows: name and score, score buttons, then undo and redo beside the score card. */
+  stacked: { w: BUTTONS_W, h: 240 },
   gap: 10,
 };
+
+/** Clear space between the controls and the left and right edges of the screen, in points. */
+export const EDGE = 22;
+/** The same for seats along the short edges, where space is tighter. */
+export const SEAT_EDGE = 12;
 
 const cache = new Map<string, BoardGeometry>();
 function boardFor(style: BoardStyle, players: number, aspect: number, upright: boolean) {
@@ -65,23 +101,25 @@ interface Candidate {
 
 /** The arrangements each board offers, best first. */
 function candidates(W: number, H: number, n: number, style: BoardStyle, s: number): Candidate[] {
-  const { row, scoreboard, tools, gap } = CLUSTER;
-  const card = scoreboard.w * s + gap; // every seat also shows the score card
+  const { row, block, scoreboard, tools, gap } = CLUSTER;
+  const card = scoreboard.w(n, true) * s + gap; // every seat also shows the score card
   const rowW = (count: number, withTools: boolean) =>
-    count * row.w * s + card + (withTools ? tools.long * s : 0) + (count + (withTools ? 1 : 0) - 1) * gap;
+    count * row.w * s + card + (withTools ? tools.long * s : 0) + (count + (withTools ? 1 : 0) - 1) * gap + 2 * EDGE;
   const strip = row.h * s + gap;
-  const seat = row.w * s + card; // a player's controls and score card side by side
+  // At a short edge, a player's controls and score card take two rows.
+  const seat = block.w(n) * s + 2 * SEAT_EDGE;
+  const seatDepth = block.h * s + gap;
   const none: number[] = [];
 
   if (n === 2 && style === 'twentynine') {
-    const column = CLUSTER.stacked.w * s + gap;
+    const column = CLUSTER.stacked.w * s + gap + EDGE;
     return [
       {
         arrangement: 'stack',
         regions: { top: none, bottom: none, left: [1], right: [0] },
         w: W - 2 * column,
         h: H,
-        // Undo and settings sit under player 2's column.
+        // Settings sit under player 2's column.
         fits: 2 * column < W && CLUSTER.stacked.h * s + tools.short * s + gap <= H,
         upright: true,
         controlWeight: 0.5,
@@ -104,30 +142,33 @@ function candidates(W: number, H: number, n: number, style: BoardStyle, s: numbe
 
   if (style === 'spiral') {
     // The right seat runs the full height, beside both strips.
-    const side = strip;
     return [
       {
         arrangement: 'wrap',
         regions: { top: [1], bottom: [0], left: none, right: [2] },
-        w: W - side,
+        w: W - seatDepth,
         h: H - 2 * strip,
-        fits: seat <= H && rowW(1, true) <= W - side,
+        fits: seat <= H && rowW(1, true) <= W - seatDepth,
         controlWeight: 1,
       },
     ];
   }
 
   const short: Candidate = {
-    // Player 1 is centred on the bottom edge, between the score card and the tools.
+    // Player 1 is centred on the bottom edge if there's room, with the score card and
+    // tools to the right.
     arrangement: 'short',
     regions: { top: none, bottom: [0], left: [1], right: [2] },
-    w: W - 2 * strip,
+    w: W - 2 * seatDepth,
     h: H - strip,
-    fits: row.w * s + 2 * Math.max(card, tools.long * s + gap) <= W && seat <= H - strip,
+    fits: rowW(1, true) <= W && seat <= H - strip,
     controlWeight: 0.5,
   };
   return [long, short];
 }
+
+/** Smallest control size, to keep the buttons comfortably tappable. */
+const MIN_SIZE = 0.6;
 
 /** Picks the control size, and where the controls go, to balance board size and readability. */
 export function computeLayout(W: number, H: number, players: number, style: BoardStyle): ScreenLayout {
@@ -135,9 +176,9 @@ export function computeLayout(W: number, H: number, players: number, style: Boar
   // Try a few control sizes, largest first. Smaller controls win only if they buy a
   // clearly bigger board.
   let best: { c: Candidate; geo: BoardGeometry; score: number; s: number } | null = null;
-  for (const f of [1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56]) {
-    const s = s0 * f;
-    if (s < 0.6) continue; // keep buttons comfortably tappable
+  const sizes = [1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56].map((f) => s0 * f).filter((s) => s > MIN_SIZE);
+  for (const s of [...sizes, MIN_SIZE]) {
+    const f = s / s0;
     for (const c of candidates(W, H, players, style, s)) {
       if (!c.fits || c.w <= 0 || c.h <= 0) continue;
       const geo = boardFor(style, players, c.w / c.h, !!c.upright);
@@ -148,7 +189,7 @@ export function computeLayout(W: number, H: number, players: number, style: Boar
   }
   if (best) return { arrangement: best.c.arrangement, size: best.s, geo: best.geo, regions: best.c.regions };
   // Very small screens: the first arrangement with the smallest controls.
-  const s = 0.6;
+  const s = MIN_SIZE;
   const c = candidates(W, H, players, style, s)[0];
   const geo = boardFor(style, players, Math.max(1, c.w) / Math.max(1, c.h), !!c.upright);
   return { arrangement: c.arrangement, size: s, geo, regions: c.regions };

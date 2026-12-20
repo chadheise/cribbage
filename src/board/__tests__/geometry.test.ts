@@ -30,6 +30,18 @@ describe.each(BOARD_STYLES.map((s) => s.value))('%s board', (style) => {
     }
   });
 
+  it.each([2, 3])('spaces holes evenly within each group of five for %i players', (players) => {
+    const g = createBoard(style, players, 1.8);
+    for (const lane of g.holes) {
+      for (let first = 1; first <= 120; first += 5) {
+        const gaps = [0, 1, 2, 3].map((i) => dist(lane[first + i], lane[first + i + 1]));
+        expect(Math.min(...gaps)).toBeGreaterThan(0.9);
+        // The 29's bends tighten and loosen, so its groups can't be perfectly even.
+        expect(Math.max(...gaps) / Math.min(...gaps)).toBeLessThan(style === 'twentynine' ? 2 : 1.02);
+      }
+    }
+  });
+
   it.each([2, 3])('keeps separate stretches of track apart for %i players', (players) => {
     for (const aspect of [0.6, 1.8]) {
       const g = createBoard(style, players, aspect);

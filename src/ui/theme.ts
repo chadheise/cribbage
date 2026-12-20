@@ -19,6 +19,9 @@ export interface Theme {
   fillOpacity: number;
   hole: string;
   skunk: string;
+  /** Skunk lines on the track, and the casing that sets them off from any lane colour. */
+  skunkLine: string;
+  skunkCasing: string;
 }
 
 const light: Theme = {
@@ -35,6 +38,8 @@ const light: Theme = {
   fillOpacity: 0.95,
   hole: '#4A3522',
   skunk: '#A33A3A',
+  skunkLine: '#B0121F',
+  skunkCasing: '#FFFFFF',
 };
 
 const dark: Theme = {
@@ -51,6 +56,8 @@ const dark: Theme = {
   fillOpacity: 1,
   hole: '#0B0806',
   skunk: '#D06A6A',
+  skunkLine: '#B0121F',
+  skunkCasing: '#FFFFFF',
 };
 
 export function useTheme(): Theme {

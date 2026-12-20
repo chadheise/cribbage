@@ -13,7 +13,9 @@ interface Store {
   addPoints: (player: number, delta: number) => void;
   endBurst: () => void;
   movePeg: (player: number, peg: logic.PegName, target: number) => void;
-  undo: () => void;
+  undo: (player: number) => void;
+  redo: (player: number) => void;
+  playForSecond: () => void;
   newGame: () => void;
   resetWins: () => void;
   passCrib: () => void;
@@ -29,7 +31,7 @@ export const useStore = create<Store>()(
         set((s) =>
           count === s.game.playerCount
             ? s
-            : { settings: { ...s.settings, playerCount: count }, game: logic.newGame(s.game, count) },
+            : { settings: { ...s.settings, playerCount: count }, game: logic.setPlayerCount(s.game, count) },
         ),
       setColor: (player, color) =>
         set((s) => {
@@ -43,7 +45,9 @@ export const useStore = create<Store>()(
       addPoints: (player, delta) => set((s) => ({ game: logic.addPoints(s.game, player, delta, Date.now()) })),
       endBurst: () => set((s) => ({ game: logic.endBurst(s.game) })),
       movePeg: (player, peg, target) => set((s) => ({ game: logic.movePeg(s.game, player, peg, target) })),
-      undo: () => set((s) => ({ game: logic.undo(s.game) })),
+      undo: (player) => set((s) => ({ game: logic.undo(s.game, player) })),
+      redo: (player) => set((s) => ({ game: logic.redo(s.game, player) })),
+      playForSecond: () => set((s) => ({ game: logic.playForSecond(s.game) })),
       newGame: () => set((s) => ({ game: logic.newGame(s.game) })),
       resetWins: () => set((s) => ({ game: logic.resetWins(s.game) })),
       passCrib: () => set((s) => ({ game: logic.passCrib(s.game) })),
@@ -64,8 +68,7 @@ export const useStore = create<Store>()(
         return {
           ...current,
           settings,
-          // A hand in progress when the app closed is finished on reopen.
-          game: p.game ? logic.endBurst(p.game) : current.game,
+          game: p.game ? logic.restoreGame(p.game) : current.game,
         };
       },
     },

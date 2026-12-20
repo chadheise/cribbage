@@ -4,6 +4,8 @@ import type { Theme } from './theme';
 
 interface Props {
   winner: number;
+  /** Who came second, if the game was played on. */
+  second: number | null;
   names: string[];
   colors: string[];
   scores: number[];
@@ -11,11 +13,15 @@ interface Props {
   theme: Theme;
   onNewGame: () => void;
   onUndo: () => void;
+  /** Offers to play on for second place; null when that isn't possible. */
+  onPlayForSecond: (() => void) | null;
 }
 
-export function WinBanner({ winner, names, colors, scores, wins, theme, onNewGame, onUndo }: Props) {
-  const skunks = names
-    .map((name, i) => ({ name, level: i === winner ? 'none' : skunkLevel(scores[i]) }))
+export function WinBanner({ winner, second, names, colors, scores, wins, theme, onNewGame, onUndo, onPlayForSecond }: Props) {
+  const players = wins.map((_, i) => i);
+  // Skunks count from the moment of the win, so they don't apply once play has gone on.
+  const skunks = players
+    .map((i) => ({ name: names[i], level: i === winner || second !== null ? 'none' : skunkLevel(scores[i]) }))
     .filter((s) => s.level !== 'none')
     .map((s) => `${s.name} ${s.level === 'double' ? 'double skunked' : 'skunked'}`);
 
@@ -23,11 +29,14 @@ export function WinBanner({ winner, names, colors, scores, wins, theme, onNewGam
     <View style={styles.backdrop} pointerEvents="box-none">
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: colors[winner] }]}>
         <Text style={[styles.title, { color: colors[winner] }]}>{names[winner]} wins!</Text>
+        {second !== null && (
+          <Text style={[styles.second, { color: colors[second] }]}>{names[second]} takes second place</Text>
+        )}
         {skunks.length > 0 && <Text style={[styles.skunk, { color: theme.skunk }]}>{skunks.join(' · ')}</Text>}
         <View style={styles.tally}>
-          {names.map((name, i) => (
+          {players.map((i) => (
             <Text key={i} style={[styles.tallyText, { color: theme.text }]}>
-              <Text style={{ color: colors[i], fontWeight: '700' }}>{name}</Text> {wins[i]}
+              <Text style={{ color: colors[i], fontWeight: '700' }}>{names[i]}</Text> {wins[i]}
             </Text>
           ))}
         </View>
@@ -38,6 +47,15 @@ export function WinBanner({ winner, names, colors, scores, wins, theme, onNewGam
         >
           <Text style={styles.primaryText}>New game</Text>
         </Pressable>
+        {onPlayForSecond && (
+          <Pressable
+            onPress={onPlayForSecond}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.secondary, { borderColor: theme.text, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.secondaryText, { color: theme.text }]}>Play for second place</Text>
+          </Pressable>
+        )}
         <Pressable onPress={onUndo} accessibilityRole="button" hitSlop={8}>
           <Text style={[styles.link, { color: theme.muted }]}>Undo last score</Text>
         </Pressable>
@@ -69,10 +87,13 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   title: { fontSize: 30, fontWeight: '800', textAlign: 'center' },
+  second: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
   skunk: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
   tally: { flexDirection: 'row', gap: 16, flexWrap: 'wrap', justifyContent: 'center' },
   tallyText: { fontSize: 16, fontVariant: ['tabular-nums'] },
   primary: { marginTop: 6, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 32 },
   primaryText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  secondary: { borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, paddingHorizontal: 24 },
+  secondaryText: { fontSize: 16, fontWeight: '700' },
   link: { fontSize: 14, marginTop: 2 },
 });

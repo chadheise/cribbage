@@ -31,28 +31,30 @@ export interface Burst {
   lastAt: number;
 }
 
-/** What undo restores. */
-export interface Snapshot {
-  pegs: Pegs[];
-  winner: number | null;
-  wins: number[];
-  crib: number;
-}
-
 export interface GameState {
   playerCount: number;
+  /** Always MAX_PLAYERS long, so a player who sits out keeps their score. */
   pegs: Pegs[];
   burst: Burst | null;
   winner: number | null;
+  /** Who finished second, when the game was played on past the win. */
+  second: number | null;
+  /** The remaining players chose to play on for second place. */
+  playOn: boolean;
   wins: number[];
   crib: number;
-  history: Snapshot[];
+  /** Per player: their pegs before each of their moves, oldest first. */
+  undo: Pegs[][];
+  /** Per player: their pegs after each undone move, most recently undone last. */
+  redo: Pegs[][];
 }
 
 export type SkunkLevel = 'none' | 'skunk' | 'double';
 
+const perPlayer = <T>(make: () => T): T[] => Array.from({ length: MAX_PLAYERS }, make);
+
 const freshPegs = (): Pegs[] =>
-  Array.from({ length: MAX_PLAYERS }, () => ({ front: 0, back: 0 }));
+  perPlayer(() => ({ front: 0, back: 0 }));
 
 export function createGame(playerCount = 2): GameState {
   return {
@@ -60,43 +62,88 @@ export function createGame(playerCount = 2): GameState {
     pegs: freshPegs(),
     burst: null,
     winner: null,
-    wins: Array(MAX_PLAYERS).fill(0),
+    second: null,
+    playOn: false,
+    wins: perPlayer(() => 0),
     crib: 0,
-    history: [],
+    undo: perPlayer(() => []),
+    redo: perPlayer(() => []),
   };
+}
+
+/** Rebuilds a saved game, which may come from an older version with fewer fields. */
+export function restoreGame(saved: Partial<GameState>): GameState {
+  const game = createGame();
+  for (const key of Object.keys(game) as (keyof GameState)[]) {
+    if (saved[key] !== undefined) (game as unknown as Record<string, unknown>)[key] = saved[key];
+  }
+  // A hand in progress when the app closed is finished on reopen.
+  return endBurst(game);
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-function snapshot(state: GameState): Snapshot {
+const replaceAt = <T>(list: T[], index: number, value: T): T[] => list.map((v, i) => (i === index ? value : v));
+
+/** Notes a player's pegs before a move. A new move replaces anything they had undone. */
+function remember(state: GameState, player: number): GameState {
   return {
-    pegs: state.pegs.map((p) => ({ ...p })),
-    winner: state.winner,
-    wins: [...state.wins],
-    crib: state.crib,
+    ...state,
+    undo: replaceAt(state.undo, player, [...state.undo[player], state.pegs[player]].slice(-HISTORY_LIMIT)),
+    redo: replaceAt(state.redo, player, []),
   };
 }
 
-function pushHistory(state: GameState): Snapshot[] {
-  const history = [...state.history, snapshot(state)];
-  return history.length > HISTORY_LIMIT ? history.slice(-HISTORY_LIMIT) : history;
-}
-
 function withPegs(state: GameState, player: number, pegs: Pegs): Pegs[] {
-  return state.pegs.map((p, i) => (i === player ? pegs : p));
+  return replaceAt(state.pegs, player, pegs);
 }
 
-/** Records a win once any player reaches the game hole. */
-function checkWinner(state: GameState): GameState {
-  if (state.winner !== null) return state;
-  for (let i = 0; i < state.playerCount; i++) {
-    if (state.pegs[i].front >= WINNING_SCORE) {
-      const wins = [...state.wins];
-      wins[i] += 1;
-      return { ...state, winner: i, wins };
-    }
+/**
+ * Brings the finishing places and the win tally in line with the pegs: players in the game
+ * hole keep their order, newcomers are placed after them, and anyone taken back out of it
+ * (by undo) loses their place.
+ */
+function updatePlaces(state: GameState): GameState {
+  const home = (i: number) => state.pegs[i].front >= WINNING_SCORE;
+  const order = [state.winner, state.second].filter((i): i is number => i !== null && home(i));
+  state.pegs.forEach((_, i) => {
+    if (home(i) && !order.includes(i)) order.push(i);
+  });
+  const winner = order[0] ?? null;
+  const second = order[1] ?? null;
+  if (winner === state.winner && second === state.second) return state;
+  let wins = state.wins;
+  if (winner !== state.winner) {
+    const old = state.winner;
+    wins = wins.map((w, i) => Math.max(0, w + Number(i === winner) - Number(i === old)));
   }
-  return state;
+  return { ...state, winner, second, wins, playOn: state.playOn && winner !== null };
+}
+
+/** Players still on the track. */
+const stillPlaying = (state: GameState) =>
+  Array.from({ length: state.playerCount }, (_, i) => i).filter((i) => i !== state.winner && i !== state.second);
+
+/** Whether scoring has stopped: someone has won, and nobody is playing on for second. */
+export function isGameOver(state: GameState): boolean {
+  if (state.winner === null) return false;
+  return !(state.playOn && state.second === null && stillPlaying(state).length > 1);
+}
+
+/** Whether the player's score can change: the game is on and they haven't finished. */
+export function canScore(state: GameState, player: number): boolean {
+  return !isGameOver(state) && player >= 0 && player < state.playerCount && player !== state.winner;
+}
+
+/** With three players, the two behind the winner can play on for second place. */
+export function canPlayForSecond(state: GameState): boolean {
+  return state.winner !== null && state.second === null && !state.playOn && stillPlaying(state).length > 1;
+}
+
+export function playForSecond(state: GameState): GameState {
+  if (!canPlayForSecond(state)) return state;
+  const next = { ...state, playOn: true };
+  return next.crib === next.winner ? passCrib(next) : next;
 }
 
 export function isBurstActive(state: GameState, now: number): boolean {
@@ -107,16 +154,16 @@ export function isBurstActive(state: GameState, now: number): boolean {
 export function endBurst(state: GameState): GameState {
   if (!state.burst) return state;
   let next: GameState = { ...state, burst: null };
-  // A scoring burst that netted zero is undone entirely, including the leap-frog.
+  // A burst that netted zero leaves no trace to undo.
   const b = state.burst;
-  if (b.kind === 'score' && b.total <= 0) {
+  if (b.total === 0) {
     next = {
       ...next,
       pegs: withPegs(next, b.player, { front: b.startFront, back: b.startBack }),
-      history: next.history.slice(0, -1),
+      undo: replaceAt(next.undo, b.player, next.undo[b.player].slice(0, -1)),
     };
   }
-  return checkWinner(next);
+  return updatePlaces(next);
 }
 
 function applyBurst(state: GameState, burst: Burst): GameState {
@@ -138,24 +185,22 @@ function applyBurst(state: GameState, burst: Burst): GameState {
 
 /** Adds (or with a negative delta, removes) points from a player via the score buttons. */
 export function addPoints(state: GameState, player: number, delta: number, now: number): GameState {
-  if (player < 0 || player >= state.playerCount) return state;
+  if (!canScore(state, player)) return state;
 
   const cur = state.burst;
   if (cur && cur.player === player && now - cur.lastAt <= BURST_MS) {
-    if (state.winner !== null) return state;
     return applyBurst(state, { ...cur, total: cur.total + delta, lastAt: now });
   }
 
   let next = endBurst(state);
-  if (next.winner !== null) return next;
+  if (!canScore(next, player)) return next;
 
   const { front, back } = next.pegs[player];
   // Nothing to correct or nowhere to go: ignore the tap.
   if (delta < 0 && front <= back) return next;
   if (delta > 0 && front >= WINNING_SCORE) return next;
 
-  next = { ...next, history: pushHistory(next) };
-  return applyBurst(next, {
+  return applyBurst(remember(next, player), {
     player,
     kind: delta > 0 ? 'score' : 'adjust',
     startFront: front,
@@ -166,65 +211,91 @@ export function addPoints(state: GameState, player: number, delta: number, now: 
 }
 
 /**
- * Moves a peg by dragging it to `target`.
+ * Where a player's pegs end up when one is dragged to `target`.
  * - Dragging the back peg past the front peg leap-frogs (a new hand is scored).
  * - Dragging the back peg behind the front peg just repositions it.
  * - Dragging the front peg adjusts the current score; it can't go behind the back peg.
  */
-export function movePeg(state: GameState, player: number, peg: PegName, target: number): GameState {
-  let next = endBurst(state);
-  if (next.winner !== null || player < 0 || player >= next.playerCount) return next;
-
+export function dragPegs({ front, back }: Pegs, peg: PegName, target: number): Pegs {
   const t = clamp(Math.round(target), 0, WINNING_SCORE);
-  const { front, back } = next.pegs[player];
-  let pegs: Pegs;
-  if (peg === 'back') {
-    if (t > front) pegs = { front: t, back: front };
-    else if (t < front) pegs = { front, back: t };
-    else return next;
-  } else {
-    pegs = { front: Math.max(t, back), back };
-  }
-  if (pegs.front === front && pegs.back === back) return next;
-
-  next = { ...next, history: pushHistory(next), pegs: withPegs(next, player, pegs) };
-  return checkWinner(next);
+  if (peg === 'front') return { front: Math.max(t, back), back };
+  if (t > front) return { front: t, back: front };
+  return t < front ? { front, back: t } : { front, back };
 }
 
-export function undo(state: GameState): GameState {
-  const prev = state.history[state.history.length - 1];
-  if (!prev) return { ...state, burst: null };
-  return {
-    ...state,
-    pegs: prev.pegs.map((p) => ({ ...p })),
-    winner: prev.winner,
-    wins: [...prev.wins],
-    crib: prev.crib,
-    burst: null,
-    history: state.history.slice(0, -1),
-  };
+/** Moves a peg by dragging it to `target` (see dragPegs). */
+export function movePeg(state: GameState, player: number, peg: PegName, target: number): GameState {
+  const next = endBurst(state);
+  if (!canScore(next, player)) return next;
+  const now = next.pegs[player];
+  const pegs = dragPegs(now, peg, target);
+  if (pegs.front === now.front && pegs.back === now.back) return next;
+  return updatePlaces({ ...remember(next, player), pegs: withPegs(next, player, pegs) });
+}
+
+/** Once the game is over, only the score that ended it can be undone. */
+export function canUndo(state: GameState, player: number): boolean {
+  if (state.undo[player].length === 0) return false;
+  return !isGameOver(state) || player === (state.second ?? state.winner);
+}
+
+export function canRedo(state: GameState, player: number): boolean {
+  return state.redo[player].length > 0 && canScore(state, player);
+}
+
+/** Reverts the player's last hand or drag, leaving everyone else's score alone. */
+export function undo(state: GameState, player: number): GameState {
+  const s = state.burst?.player === player ? endBurst(state) : state;
+  if (!canUndo(s, player)) return s;
+  const past = s.undo[player];
+  return updatePlaces({
+    ...s,
+    pegs: withPegs(s, player, past[past.length - 1]),
+    undo: replaceAt(s.undo, player, past.slice(0, -1)),
+    redo: replaceAt(s.redo, player, [...s.redo[player], s.pegs[player]]),
+  });
+}
+
+/** Puts back the player's last undone hand or drag. */
+export function redo(state: GameState, player: number): GameState {
+  const s = state.burst?.player === player ? endBurst(state) : state;
+  if (!canRedo(s, player)) return s;
+  const undone = s.redo[player];
+  return updatePlaces({
+    ...s,
+    pegs: withPegs(s, player, undone[undone.length - 1]),
+    undo: replaceAt(s.undo, player, [...s.undo[player], s.pegs[player]]),
+    redo: replaceAt(s.redo, player, undone.slice(0, -1)),
+  });
 }
 
 /** Starts a new game, keeping the wins tally. The previous game's loser gets the first crib. */
-export function newGame(state: GameState, playerCount = state.playerCount): GameState {
-  const countChanged = playerCount !== state.playerCount;
-  let crib = state.crib % playerCount;
-  if (!countChanged && state.winner !== null) {
-    crib = lowestScorer(state);
-  }
+export function newGame(state: GameState): GameState {
   return {
-    ...createGame(playerCount),
-    wins: countChanged ? Array(MAX_PLAYERS).fill(0) : [...state.wins],
-    crib,
+    ...createGame(state.playerCount),
+    wins: [...state.wins],
+    crib: state.winner === null ? state.crib : lowestScorer(state),
   };
 }
 
-export function resetWins(state: GameState): GameState {
-  return { ...state, wins: Array(MAX_PLAYERS).fill(0), history: [] };
+/**
+ * Adds or drops the third player without disturbing the game: scores and wins stay, and a
+ * player who sits out gets theirs back on returning.
+ */
+export function setPlayerCount(state: GameState, playerCount: number): GameState {
+  const next = endBurst(state);
+  return { ...next, playerCount, crib: next.crib < playerCount ? next.crib : 0 };
 }
 
+export function resetWins(state: GameState): GameState {
+  return { ...state, wins: perPlayer(() => 0) };
+}
+
+/** Passes the crib clockwise, skipping a winner who is sitting out the play for second. */
 export function passCrib(state: GameState): GameState {
-  return { ...state, crib: (state.crib + 1) % state.playerCount };
+  let crib = (state.crib + 1) % state.playerCount;
+  if (state.playOn && crib === state.winner) crib = (crib + 1) % state.playerCount;
+  return { ...state, crib };
 }
 
 function lowestScorer(state: GameState): number {

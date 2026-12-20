@@ -7,32 +7,35 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 ## Features
 
 - **Two pegs per player**, like a real board. Scoring a hand leap-frogs the back peg past the front peg.
-- **Score buttons: −1, +1 and +5.** Taps for the same player within 1.5 seconds count as one hand and move a single peg. The running total for the hand shows under the score.
+- **Score buttons: −1, +1 and +5.** Taps for the same player within 1.5 seconds count as one hand and move a single peg. The running total for the hand shows beside the score.
 - **Drag pegs** with haptic ticks at each hole:
   - Drag the back peg past the front peg to score a new hand.
   - Drag the front peg to correct the current score.
-- **Undo** reverts the last hand or drag, including a win.
-- **2 or 3 players.** Names are optional; unnamed players go by their peg colour.
+  - The points being added or removed show beside the score as you drag.
+- **Undo and redo for each player**, next to their score buttons. They step through that player's own hands and drags, including a win, and leave everyone else's score alone.
+- **2 or 3 players.** Names are optional; unnamed players go by their peg colour. Switching between 2 and 3 keeps the scores and win totals.
 - **Board layouts:**
   - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
 - **One surface, made for the table:** the app runs in landscape with the phone lying flat between players. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
-  - Every seat also has a card listing all players' scores, facing that player, so nobody has to read scores upside down.
+  - Every seat also has a card, to the right of undo and redo (beside the name and score at the short edges), listing all players' scores and games won, facing that player, so nobody has to read scores upside down.
   - Where the controls go depends on the board:
 
     | Board | 2 players | 3 players |
     | --- | --- | --- |
     | Spiral | Long edges: player 1 at the bottom, player 2 at the top | Player 1 at the bottom, player 2 at the top, player 3 at the right short edge |
     | Street | Long edges, with smaller controls so the board fills more of the screen | Player 1 centred at the bottom, the others at the short edges (long edges on small phones) |
-    | 29 | The 29 stands upright between players at the long edges, with a column of controls either side, on each player's right: name and score, then buttons, then the score card. Player 2's column is turned to face the top | As for the street board |
+    | 29 | The 29 stands upright between players at the long edges, with a column of controls either side, on each player's right: name and score, then buttons, then undo and redo beside the score card. Player 2's column is turned to face the top | As for the street board |
 - **Progress fill:** each lane fills with its player's colour as the score grows.
-- **Optional crib marker:** tap it to pass the crib. It passes clockwise around the table.
+- **Crib marker:** tap it to pass the crib. It passes clockwise around the table.
+- **Skunk lines:** a double line after hole 60 and a single line after hole 90, drawn over the progress fill.
 - **Light, dark or system theme.**
 - **Winning:**
   - The game ends at 121, with skunk (under 91) and double-skunk (under 61) callouts.
-  - A running win tally is kept, and can be reset in Settings.
+  - With 3 players, the other two can play on for second place. Only the first win counts in the tally.
+  - A running win tally is kept, and can be reset in Settings. It shows once someone has won.
   - The loser of the last game gets the first crib.
 - **The screen stays awake** during a game, and the game is saved automatically.
 
