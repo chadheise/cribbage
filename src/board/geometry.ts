@@ -17,6 +17,10 @@ export const BOARD_STYLES: { value: BoardStyle; label: string }[] = [
 const TRACK_HOLES = 120;
 const GROUP = 5;
 const GROUP_GAP = 1.7; // spacing between the last hole of a group and the first of the next
+/** Extra space between groups of five, beyond the normal hole spacing. */
+const GAP_EXTRA = GROUP_GAP - 1;
+/** Closest that holes sit on the inside lane of a curve, so neighbouring pegs don't touch. */
+const MIN_SPACING = 0.95;
 const LANE_SPACING = 1.25;
 const STEP = 0.2; // sampling step for curves
 export const HOLE_RADIUS = 0.3;
@@ -25,6 +29,8 @@ export const PEG_RADIUS = 0.46;
 export const TRACK_EDGE = 0.35;
 /** Radius of the game hole's own pad, which stands apart from the track. */
 export const FINISH_RADIUS = 0.95;
+/** How far skunk lines stick out past the track on either side. */
+const SKUNK_OVERHANG = 0.35;
 const FINISH_GAP = 0.7; // clear space between the track's rounded tip and the game hole pad
 
 export interface BoardGeometry {
@@ -51,9 +57,8 @@ export interface BoardGeometry {
 
 interface Layout {
   center: Pt[];
-  /** Hole positions along the centre line: arc lengths, or curve-compensated lengths (see laneMetric). */
+  /** Hole positions along the centre line, as arc lengths. */
   holeS: number[];
-  compensated?: boolean;
   startS: [number, number];
 }
 
@@ -148,27 +153,6 @@ class Polyline {
     }
     return lo;
   }
-  /**
-   * Cumulative length measured along the innermost lane on curves. Spacing holes evenly in
-   * this metric keeps inner-lane holes from bunching up on tight bends.
-   */
-  laneMetric(maxOffset: number): number[] {
-    const m = [0];
-    const pts = this.pts;
-    for (let i = 1; i < pts.length; i++) {
-      const ds = this.s[i] - this.s[i - 1];
-      let k = 0;
-      if (i >= 2 && i < pts.length - 1) {
-        const a = norm(sub(pts[i - 1], pts[i - 2]));
-        const b = norm(sub(pts[i + 1], pts[i]));
-        const turn = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y)));
-        k = turn / (this.s[i + 1] - this.s[i - 2] || 1) * 1.5;
-      }
-      m.push(m[i - 1] + ds * Math.max(0.3, 1 - k * maxOffset));
-    }
-    return m;
-  }
-
   /** Point and unit normal at arc length s; extrapolates along the end tangents. */
   at(s: number): { p: Pt; n: Pt } {
     const last = this.pts.length - 1;
@@ -194,50 +178,76 @@ const halfBand = (players: number) => ((players - 1) / 2) * LANE_SPACING + 0.75;
 /** Distance from the end of the track's centre line to the game hole, past the rounded tip. */
 const finishOffset = (players: number) => halfBand(players) + TRACK_EDGE / 2 + FINISH_GAP + FINISH_RADIUS;
 
-const maxLaneOffset = (players: number) => ((players - 1) / 2) * LANE_SPACING + HOLE_RADIUS;
+/** Distance from the centre line to the outermost lanes. */
+const maxLaneOffset = (players: number) => ((players - 1) / 2) * LANE_SPACING;
+
+/**
+ * Spaces whole groups of five evenly round an arc. The step is as close to the straights'
+ * as the inside lane allows, and the gaps between groups match. `overlap` is how far the
+ * gap at each end carries on into the neighbouring straight.
+ */
+function arcGroups(radius: number, groups: number, players: number) {
+  const length = Math.PI * radius;
+  const steps = groups * (GROUP - 1);
+  const gaps = groups + 1; // including the ones shared with the straights
+  const tightest = (MIN_SPACING * radius) / (radius - maxLaneOffset(players));
+  // Roomy arcs open the spacing up a little, so the holes still fill them.
+  const step = Math.max(tightest, (length - gaps * GAP_EXTRA) / (steps + gaps));
+  const gap = step + GAP_EXTRA;
+  const overlap = (steps * step + gaps * gap - length) / 2;
+  const at: number[] = [];
+  let s = gap - overlap;
+  for (let i = 0; i < groups * GROUP; i++) {
+    if (i > 0) s += i % GROUP === 0 ? gap : step;
+    at.push(s);
+  }
+  return { length, overlap, at };
+}
 
 /**
  * The classic elongated spiral: up one side, over the top, down the other side, a U-turn
- * at the bottom, then up the middle to the game hole. Built upright; rotated to lie
- * lengthwise when the screen is wider than it is tall.
+ * at the bottom, then up the middle to the game hole. As on a wooden board, each stretch
+ * holds whole groups of five: 35 holes on each straight, 10 over the top and 5 round the
+ * U-turn. Built upright; rotated to lie lengthwise when the screen is wider than it is tall.
  */
 function spiralLayout(players: number): Layout {
-  const offsets = holeOffsets(TRACK_HOLES);
-  const needed = offsets[offsets.length - 1] + 1.2;
   const band = (players - 1) * LANE_SPACING + 1.5;
   const pitch = players * LANE_SPACING + 1.4; // spacing between neighbouring columns
   const rb = Math.max(pitch / 2, band / 2 + 0.5); // radius of the bottom U-turn
   const x2 = pitch; // middle column
   const x4 = x2 + 2 * rb; // right column
   const R = x4 / 2; // radius of the top arc
+  const top = arcGroups(R, 2, players);
+  const turn = arcGroups(rb, 1, players);
   const arcAtX2 = -Math.sqrt(Math.max(0, R * R - (x2 - R) ** 2));
-  // The middle column stops short of the top arc, leaving room for the game hole between them.
-  const midTop = arcAtX2 + 2 * finishOffset(players) + 0.6;
-  const make = (L: number) =>
-    new PathBuilder()
-      .moveTo({ x: 0, y: L + rb - 3.2 })
-      .lineTo({ x: 0, y: 0 })
-      .arc({ x: R, y: 0 }, R, Math.PI, 2 * Math.PI)
-      .lineTo({ x: x4, y: L })
-      .arc({ x: (x2 + x4) / 2, y: L }, rb, 0, Math.PI)
-      .lineTo({ x: x2, y: midTop }).pts;
 
-  // Lengthen the straights until the curve-compensated length fits every hole.
-  let L = needed / 3;
-  let pts: Pt[] = [];
-  for (let iter = 0; iter < 10; iter++) {
-    pts = make(L);
-    const m = new Polyline(pts).laneMetric(maxLaneOffset(players));
-    const diff = needed + 0.2 - m[m.length - 1];
-    if (Math.abs(diff) < 0.05) break;
-    L += diff / 3;
-  }
-  return {
-    center: pts,
-    holeS: offsets.map((o) => o + 0.6),
-    compensated: true,
-    startS: [-1.5, -2.9],
-  };
+  const straight = holeOffsets(35);
+  const straightLen = straight[straight.length - 1];
+  // The middle column stops short of the top arc, leaving room for the game hole between
+  // them. The outer columns stretch very slightly to make up the difference.
+  const midTop = arcAtX2 + 2 * finishOffset(players) + 0.6;
+  const outerLen = Math.max(straightLen, midTop + 0.6 + straightLen - top.overlap);
+  const outer = straight.map((o) => (o * outerLen) / straightLen);
+
+  const L = top.overlap + outerLen + turn.overlap; // the right column, between the arcs
+  const lead = 3.6; // room for the start holes
+  const left = lead + outerLen + top.overlap;
+  const holeS = [
+    ...outer.map((o) => lead + o),
+    ...top.at.map((s) => left + s),
+    ...outer.map((o) => left + top.length + top.overlap + o),
+    ...turn.at.map((s) => left + top.length + L + s),
+    ...straight.map((o) => left + top.length + L + turn.length + turn.overlap + o),
+  ];
+  const last = L - turn.overlap - straightLen;
+  const center = new PathBuilder()
+    .moveTo({ x: 0, y: left })
+    .lineTo({ x: 0, y: 0 })
+    .arc({ x: R, y: 0 }, R, Math.PI, 2 * Math.PI)
+    .lineTo({ x: x4, y: L })
+    .arc({ x: (x2 + x4) / 2, y: L }, rb, 0, Math.PI)
+    .lineTo({ x: x2, y: last - 0.7 }).pts;
+  return { center, holeS, startS: [lead - 1.5, lead - 2.9] };
 }
 
 /** Classic "street" board: straight rows joined by U-turns; holes only on the straights. */
@@ -316,38 +326,77 @@ const TWENTY_NINE: [number, number][] = [
  */
 function twentyNineLayout(players: number): Layout {
   const design = smoothCurve(TWENTY_NINE.map(([x, y]) => ({ x, y })));
-  const offsets = holeOffsets(TRACK_HOLES);
-  const needed = offsets[offsets.length - 1] + 1.2;
-  let scale = needed / new Polyline(design).length;
-  for (let iter = 0; iter < 8; iter++) {
-    const m = new Polyline(design.map((p) => mul(p, scale))).laneMetric(maxLaneOffset(players));
-    scale *= needed / m[m.length - 1];
+  const scaled = (k: number) => new Polyline(design.map((p) => mul(p, k)));
+  const room = 0.7; // past the last hole
+  // Find the smallest track with room for every hole: the bigger it is, the gentler its bends.
+  const base = new Polyline(design).length;
+  let lo = 130 / base;
+  let hi = 260 / base;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    const line = scaled(mid);
+    if (spacedAlong(line, players).at(-1)! + room <= line.length) hi = mid;
+    else lo = mid;
   }
-  scale *= 1.003;
-  const center = design.map((p) => mul(p, scale));
-  return {
-    center,
-    holeS: offsets.map((o) => o + 0.6),
-    compensated: true,
-    startS: [-1.5, -2.9],
+  const line = scaled(hi);
+  return { center: line.pts, holeS: spacedAlong(line, players), startS: [-0.9, -2.3] };
+}
+
+/**
+ * Places the holes along a curvy line. Spacing is even within each group of five, opened up
+ * just enough on bends to keep the inside lane clear, and changes gradually between groups.
+ */
+function spacedAlong(line: Polyline, players: number): number[] {
+  const off = maxLaneOffset(players);
+  const GROUPS = TRACK_HOLES / GROUP;
+  const FIRST = 0.6;
+  const clear = (s: number, step: number) => {
+    let a = line.at(s);
+    for (let i = 1; i < GROUP; i++) {
+      const b = line.at(s + i * step);
+      for (const o of [off, -off]) {
+        if (len(sub(add(a.p, mul(a.n, o)), add(b.p, mul(b.n, o)))) < MIN_SPACING) return false;
+      }
+      a = b;
+    }
+    return true;
   };
+  const MAX_STEP = 2.4;
+  const MAX_CHANGE = 0.15; // in step, from one group to the next
+  let steps: number[] = Array(GROUPS).fill(1);
+  const starts = () => {
+    const out = [FIRST];
+    for (let g = 1; g < GROUPS; g++) {
+      out.push(out[g - 1] + (GROUP - 1) * steps[g - 1] + (steps[g - 1] + steps[g]) / 2 + GAP_EXTRA);
+    }
+    return out;
+  };
+  // Widening one group shifts the ones after it, so repeat until they're all clear. Steps
+  // only ever grow, which makes sure this settles.
+  for (let pass = 0; pass < 20; pass++) {
+    const at = starts();
+    if (steps.every((step, g) => clear(at[g], step))) break;
+    steps = steps.map((step, g) => {
+      if (clear(at[g], step)) return step;
+      let lo = step;
+      let hi = MAX_STEP;
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2;
+        if (clear(at[g], mid)) hi = mid;
+        else lo = mid;
+      }
+      return hi;
+    });
+    for (let g = 1; g < GROUPS; g++) steps[g] = Math.max(steps[g], steps[g - 1] - MAX_CHANGE);
+    for (let g = GROUPS - 2; g >= 0; g--) steps[g] = Math.max(steps[g], steps[g + 1] - MAX_CHANGE);
+  }
+  return starts().flatMap((s, g) => Array.from({ length: GROUP }, (_, i) => s + i * steps[g]));
 }
 
 // ---------- assembly ----------
 
-function metricToArc(line: Polyline, values: number[], players: number): number[] {
-  const m = line.laneMetric(maxLaneOffset(players));
-  let i = 0;
-  return values.map((v) => {
-    while (i < m.length - 2 && m[i + 1] < v) i++;
-    const t = (v - m[i]) / (m[i + 1] - m[i] || 1);
-    return line.s[i] + (line.s[i + 1] - line.s[i]) * Math.max(0, Math.min(1, t));
-  });
-}
-
-function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeometry {
-  const line = new Polyline(input.center);
-  const layout = input.compensated ? { ...input, holeS: metricToArc(line, input.holeS, playerCount) } : input;
+function build(style: BoardStyle, playerCount: number, layout: Layout): BoardGeometry {
+  const line = new Polyline(layout.center);
   const laneOffset = (p: number) => ((playerCount - 1) / 2 - p) * LANE_SPACING;
   const at = (s: number, p: number) => {
     const { p: pt, n } = line.at(s);
@@ -393,7 +442,8 @@ function build(style: BoardStyle, playerCount: number, input: Layout): BoardGeom
   const skunkLines = [60, 90].map((h): [Pt, Pt] => {
     const s = (layout.holeS[h - 1] + layout.holeS[h]) / 2;
     const { p, n } = line.at(s);
-    return [add(p, mul(n, half)), sub(p, mul(n, half))];
+    const reach = half + SKUNK_OVERHANG;
+    return [add(p, mul(n, reach)), sub(p, mul(n, reach))];
   });
 
   // Normalise so the board's bounding box starts at (0, 0) with a margin.

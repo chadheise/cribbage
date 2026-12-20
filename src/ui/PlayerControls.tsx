@@ -1,24 +1,60 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { HandBadge } from './HandBadge';
 import { haptics } from './haptics';
 import { CLUSTER } from './layout';
 import type { Theme } from './theme';
 
-interface Props {
+// Text here is sized to the layout, so it ignores the system text size: enlarged scores
+// would run into the buttons.
+
+interface InfoProps {
   name: string;
   color: string;
   score: number;
-  wins: number;
+  /** Points being added or removed right now, or null. */
   hand: number | null;
   hasCrib: boolean;
-  showCrib: boolean;
-  disabled: boolean;
   size: number;
   theme: Theme;
-  onAdd: (delta: number) => void;
   onPassCrib: () => void;
-  /** Name and score above the buttons, rather than beside them. */
-  stacked?: boolean;
+}
+
+/** A player's name, crib marker and score. Wide enough for "121" beside "+121". */
+export function PlayerInfo({ name, color, score, hand, hasCrib, size: s, theme, onPassCrib }: InfoProps) {
+  const scoreSize = Math.round(52 * s);
+  return (
+    <View style={[styles.info, { width: CLUSTER.info.w * s }]}>
+      <View style={styles.nameRow}>
+        <Text style={[styles.name, { color: theme.text, fontSize: 18 * s }]} numberOfLines={1} allowFontScaling={false}>
+          {name}
+        </Text>
+        {hasCrib && (
+          <Pressable
+            onPress={onPassCrib}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`${name} has the crib. Tap to pass the crib.`}
+            style={[styles.crib, { borderColor: color }]}
+          >
+            <Text style={[styles.cribText, { color, fontSize: 13 * s }]} allowFontScaling={false}>
+              CRIB
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      <View style={styles.scoreRow}>
+        <Text
+          style={[styles.score, { color, fontSize: scoreSize, lineHeight: scoreSize * 1.08 }]}
+          allowFontScaling={false}
+          accessibilityLabel={`${name} score ${score}`}
+        >
+          {score}
+        </Text>
+        <HandBadge hand={hand} color={color} size={s} />
+      </View>
+    </View>
+  );
 }
 
 const BUTTONS = [
@@ -27,101 +63,96 @@ const BUTTONS = [
   { delta: 5, label: '+5' },
 ];
 
-/** One player's score and buttons, drawn straight onto the board surface. */
-export function PlayerControls(p: Props) {
-  const { theme, size: s } = p;
-  const btn = Math.round(64 * s);
-  const scoreSize = Math.round(52 * s);
-  const gap = 10 * s;
-  // Stacked, the name and score span the button row.
-  const infoWidth = p.stacked ? 3 * btn + 2 * gap : 146 * s;
+interface ScoreButtonsProps {
+  name: string;
+  color: string;
+  disabled: boolean;
+  size: number;
+  onAdd: (delta: number) => void;
+}
 
-  const crib = p.showCrib && p.hasCrib && (
-    <Pressable
-      onPress={p.onPassCrib}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityLabel={`${p.name} has the crib. Tap to pass the crib.`}
-      style={[styles.crib, { borderColor: p.color }]}
-    >
-      <Text style={[styles.cribText, { color: p.color, fontSize: 13 * s }]}>CRIB</Text>
-    </Pressable>
-  );
-
-  const info = (
-    <View style={[styles.info, { width: infoWidth }]}>
-      <View style={styles.nameRow}>
-        <Text style={[styles.name, { color: theme.text, fontSize: 18 * s }]} numberOfLines={1}>
-          {p.name}
-          <Text style={{ color: theme.muted, fontWeight: '500' }}>{`  ${p.wins}W`}</Text>
-        </Text>
-        {crib}
-      </View>
-      <View style={styles.scoreRow}>
-        <Text
-          style={[styles.score, { color: p.color, fontSize: scoreSize, lineHeight: scoreSize * 1.08 }]}
-          accessibilityLabel={`${p.name} score ${p.score}`}
-        >
-          {p.score}
-        </Text>
-        <HandBadge hand={p.hand} color={p.color} size={s} />
-      </View>
-    </View>
-  );
-
-  const buttons = (
-    <View style={[styles.buttons, { gap }]}>
+export function ScoreButtons({ name, color, disabled, size: s, onAdd }: ScoreButtonsProps) {
+  const btn = CLUSTER.button * s;
+  return (
+    <View style={[styles.line, { gap: CLUSTER.buttonGap * s }]}>
       {BUTTONS.map(({ delta, label }) => {
         const minus = delta < 0;
         return (
           <Pressable
             key={delta}
-            disabled={p.disabled}
+            disabled={disabled}
             onPressIn={() => {
               haptics.tap();
-              p.onAdd(delta);
+              onAdd(delta);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`${label} point for ${p.name}`}
+            accessibilityLabel={`${label} point for ${name}`}
             style={({ pressed }) => [
               styles.button,
               {
                 width: btn,
                 height: btn,
                 borderRadius: btn / 2,
-                backgroundColor: minus ? 'transparent' : p.color,
-                borderColor: minus ? theme.muted : p.color,
-                opacity: p.disabled ? 0.35 : pressed ? 0.65 : 1,
+                backgroundColor: minus ? 'transparent' : color,
+                borderColor: color,
+                opacity: disabled ? 0.35 : pressed ? 0.65 : 1,
                 transform: [{ scale: pressed ? 0.92 : 1 }],
               },
             ]}
           >
-            <Text style={[styles.buttonText, { color: minus ? theme.text : '#fff', fontSize: 24 * s }]}>{label}</Text>
+            <Text style={[styles.buttonText, { color: minus ? color : '#fff', fontSize: 24 * s }]} allowFontScaling={false}>
+              {label}
+            </Text>
           </Pressable>
         );
       })}
     </View>
   );
+}
 
-  if (p.stacked) {
-    return (
-      <View style={{ gap }}>
-        {info}
-        {buttons}
-      </View>
-    );
-  }
+interface HistoryButtonsProps {
+  name: string;
+  canUndo: boolean;
+  canRedo: boolean;
+  size: number;
+  theme: Theme;
+  /** Undo above redo, rather than side by side. */
+  vertical?: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+}
 
+/** Undo and redo for one player's own scores. */
+export function HistoryButtons({ name, canUndo, canRedo, size: s, theme, vertical, onUndo, onRedo }: HistoryButtonsProps) {
+  const w = CLUSTER.historyButton * s;
+  const button = (icon: 'arrow-undo' | 'arrow-redo', label: string, enabled: boolean, onPress: () => void) => (
+    <Pressable
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      disabled={!enabled}
+      hitSlop={vertical ? { left: 6, right: 6 } : { top: 8, bottom: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} for ${name}`}
+      accessibilityState={{ disabled: !enabled }}
+      style={({ pressed }) => [
+        styles.historyButton,
+        { width: w, height: (vertical ? 40 : CLUSTER.button) * s, opacity: !enabled ? 0.3 : pressed ? 0.5 : 1 },
+      ]}
+    >
+      <Ionicons name={icon} size={Math.round(30 * s)} color={theme.muted} allowFontScaling={false} />
+    </Pressable>
+  );
   return (
-    <View style={[styles.row, { height: CLUSTER.row.h * s, gap }]}>
-      {info}
-      {buttons}
+    <View style={vertical ? undefined : styles.line}>
+      {button('arrow-undo', 'Undo', canUndo, onUndo)}
+      {button('arrow-redo', 'Redo', canRedo, onRedo)}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
   info: { justifyContent: 'center' },
   name: { fontWeight: '700', flexShrink: 1 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -129,7 +160,8 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   crib: { borderWidth: 1.5, borderRadius: 5, paddingHorizontal: 4, paddingVertical: 1 },
   cribText: { fontWeight: '800', letterSpacing: 0.5 },
-  buttons: { flexDirection: 'row' },
+  line: { flexDirection: 'row', alignItems: 'center' },
   button: { alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
   buttonText: { fontWeight: '800' },
+  historyButton: { alignItems: 'center', justifyContent: 'center' },
 });

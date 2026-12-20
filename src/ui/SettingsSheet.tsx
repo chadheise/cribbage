@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_STYLES } from '../board/geometry';
 import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
@@ -46,7 +46,7 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
               onChange={(n) => setPlayerCount(n as 2 | 3)}
             />
             {gameStarted && (
-              <Text style={[styles.hint, { color: theme.muted }]}>Changing players starts a new game.</Text>
+              <Text style={[styles.hint, { color: theme.muted }]}>Changing players keeps the scores and wins.</Text>
             )}
             {Array.from({ length: settings.playerCount }, (_, i) => (
               <View key={i} style={styles.playerRow}>
@@ -102,18 +102,6 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
               value={settings.theme}
               options={THEMES}
               onChange={(t) => updateSettings({ theme: t })}
-            />
-            <Toggle
-              theme={theme}
-              label="Show crib marker"
-              value={settings.cribMarker}
-              onChange={(cribMarker) => updateSettings({ cribMarker })}
-            />
-            <Toggle
-              theme={theme}
-              label="Haptic feedback"
-              value={settings.haptics}
-              onChange={(haptics) => updateSettings({ haptics })}
             />
           </Section>
 
@@ -186,15 +174,6 @@ function Segmented<T extends string | number>(props: {
   );
 }
 
-function Toggle(props: { label: string; value: boolean; onChange: (v: boolean) => void; theme: Theme }) {
-  return (
-    <View style={styles.toggle}>
-      <Text style={[styles.toggleText, { color: props.theme.text }]}>{props.label}</Text>
-      <Switch value={props.value} onValueChange={props.onChange} accessibilityLabel={props.label} />
-    </View>
-  );
-}
-
 /** A button that asks for a second tap instead of a platform alert (works the same everywhere). */
 function ConfirmButton(props: {
   label: string;
@@ -258,8 +237,6 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   segmentText: { fontSize: 13, fontWeight: '600' },
-  toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  toggleText: { fontSize: 16, flexShrink: 1 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   actionText: { fontSize: 16, fontWeight: '600' },
 });

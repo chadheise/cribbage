@@ -4,13 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BURST_MS } from '../game/logic';
+import { BURST_MS, canPlayForSecond, canRedo, canScore, canUndo, isGameOver } from '../game/logic';
 import { displayName } from '../state/settings';
 import { useStore } from '../state/store';
 import { Board } from './Board';
 import { haptics } from './haptics';
-import { CLUSTER, computeLayout } from './layout';
-import { PlayerControls } from './PlayerControls';
+import { CLUSTER, computeLayout, EDGE } from './layout';
+import { HistoryButtons, PlayerInfo, ScoreButtons } from './PlayerControls';
 import { Scoreboard } from './Scoreboard';
 import { SettingsSheet } from './SettingsSheet';
 import { useTheme, type Theme } from './theme';
@@ -27,7 +27,11 @@ export function GameScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  useKeepAwakeWhilePlaying(game.winner === null);
+  // The points a peg drag would add or remove, shown like a hand being scored.
+  const [drag, setDrag] = useState<{ player: number; delta: number } | null>(null);
+
+  const gameOver = isGameOver(game);
+  useKeepAwakeWhilePlaying(!gameOver);
 
   // Close out a hand once the burst window passes.
   const burst = game.burst;
@@ -37,17 +41,18 @@ export function GameScreen() {
     return () => clearTimeout(t);
   }, [burst, actions]);
 
-  // Celebrate a new win (not one restored when the app reopens).
-  const lastWinner = useRef(game.winner);
+  // Celebrate a new win or second place (not one restored when the app reopens).
+  const finished = Number(game.winner !== null) + Number(game.second !== null);
+  const lastFinished = useRef(finished);
   useEffect(() => {
-    if (game.winner !== null && lastWinner.current === null) haptics.win();
-    lastWinner.current = game.winner;
-  }, [game.winner]);
+    if (finished > lastFinished.current) haptics.win();
+    lastFinished.current = finished;
+  }, [finished]);
 
   const n = game.playerCount;
   const players = Array.from({ length: n }, (_, i) => i);
   const names = players.map((i) => displayName(settings, i));
-  const gameOver = game.winner !== null;
+  const anyWins = players.some((i) => game.wins[i] > 0);
 
   const PAD = 6;
   const W = width - insets.left - insets.right - 2 * PAD;
@@ -60,35 +65,51 @@ export function GameScreen() {
   // Players at the bottom and both short edges: the bottom player is centred on their edge.
   const centred = arrangement === 'short';
 
-  const controls = (i: number, stacked = false) => (
-    <PlayerControls
-      key={i}
-      stacked={stacked}
+  const info = (i: number) => (
+    <PlayerInfo
       name={names[i]}
       color={settings.colors[i]}
       score={game.pegs[i].front}
-      wins={game.wins[i]}
-      hand={burst && burst.player === i ? burst.total : null}
+      hand={drag?.player === i ? drag.delta : burst?.player === i ? burst.total : null}
       hasCrib={game.crib === i}
-      showCrib={settings.cribMarker}
-      disabled={gameOver}
       size={size}
       theme={theme}
-      onAdd={(d) => actions.addPoints(i, d)}
       onPassCrib={actions.passCrib}
     />
+  );
+  const scoreButtons = (i: number) => (
+    <ScoreButtons
+      name={names[i]}
+      color={settings.colors[i]}
+      disabled={!canScore(game, i)}
+      size={size}
+      onAdd={(d) => actions.addPoints(i, d)}
+    />
+  );
+  const historyButtons = (i: number, vertical = false) => (
+    <HistoryButtons
+      name={names[i]}
+      canUndo={canUndo(game, i)}
+      canRedo={canRedo(game, i)}
+      vertical={vertical}
+      size={size}
+      theme={theme}
+      onUndo={() => actions.undo(i)}
+      onRedo={() => actions.redo(i)}
+    />
+  );
+
+  // One player's controls in a single row, for the long edges.
+  const controls = (i: number) => (
+    <View key={i} style={[styles.controls, { height: CLUSTER.row.h * size, gap: CLUSTER.rowGap * size }]}>
+      {info(i)}
+      {scoreButtons(i)}
+      {historyButtons(i)}
+    </View>
   );
 
   const tools = (
     <View style={styles.tools}>
-      <IconButton
-        icon="arrow-undo"
-        label="Undo"
-        theme={theme}
-        size={size}
-        disabled={game.history.length === 0}
-        onPress={actions.undo}
-      />
       <IconButton icon="settings-sharp" label="Settings" theme={theme} size={size} onPress={() => setSettingsOpen(true)} />
     </View>
   );
@@ -100,43 +121,47 @@ export function GameScreen() {
         pegs={game.pegs}
         colors={settings.colors}
         theme={theme}
-        locked={gameOver}
+        movable={players.map((i) => canScore(game, i))}
         onMovePeg={actions.movePeg}
+        onDrag={setDrag}
       />
     </View>
   );
 
   const scoreboard = (
     <Scoreboard
-      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front }))}
+      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front, wins: game.wins[i] }))}
+      showWins={anyWins}
       size={size}
       theme={theme}
     />
   );
 
-  // A strip of controls along a long edge, with the score card between the players.
-  const strip = (ids: number[], withTools: boolean, flipped = false, reversed = false) => {
+  // A strip of controls along a long edge. The score card is always to the right of undo
+  // and redo, as the player sees it.
+  const strip = (ids: number[], withTools: boolean, flipped = false, atRight = false) => {
     if (ids.length === 0) return null;
-    // When every edge has a player, centre the bottom one with the card and tools either side.
+    // When every edge has a player, centre the bottom one, as far as the space allows.
     if (centred && withTools) {
-      // Both sides share the free space equally, so the controls stay centred.
-      const side = { flex: 1, minWidth: Math.max(CLUSTER.scoreboard.w, CLUSTER.tools.long) * size };
+      const right = (CLUSTER.scoreboard.w(n, true) + CLUSTER.tools.long) * size + CLUSTER.gap;
       return (
         <View style={styles.strip}>
-          <View style={[side, styles.sideStart]}>{scoreboard}</View>
+          <View style={styles.side} />
           {controls(ids[0])}
-          <View style={[side, styles.sideEnd]}>{tools}</View>
+          <View style={[styles.side, styles.spread, { minWidth: right }]}>
+            {scoreboard}
+            {tools}
+          </View>
         </View>
       );
     }
     return (
-      <View style={[styles.strip, flipped && styles.flipped, reversed && styles.reversed]}>
-        {controls(ids[0])}
+      <View style={[styles.strip, flipped && styles.flipped, atRight && styles.atRight]}>
+        {ids.map((i) => controls(i))}
         {scoreboard}
-        {ids.slice(1).map((i) => controls(i))}
         {withTools && tools}
         {/* A lone player across the table gets the card mid-edge too, like player 1. */}
-        {!withTools && ids.length === 1 && <View style={{ width: CLUSTER.tools.long * size }} />}
+        {!withTools && !atRight && ids.length === 1 && <View style={{ width: CLUSTER.tools.long * size }} />}
       </View>
     );
   };
@@ -144,8 +169,8 @@ export function GameScreen() {
   // Controls (and the score card) turned a quarter turn, for players at the short edges.
   const sideSeat = (i: number | undefined, angle: 90 | -90) => {
     if (i === undefined) return null;
-    const w = (CLUSTER.row.w + CLUSTER.scoreboard.w) * size + CLUSTER.gap;
-    const h = CLUSTER.row.h * size;
+    const w = CLUSTER.block.w(n) * size;
+    const h = CLUSTER.block.h * size;
     return (
       <View style={[styles.seat, { width: h }]}>
         <View style={{ width: h, height: w }}>
@@ -156,25 +181,34 @@ export function GameScreen() {
               height: h,
               left: (h - w) / 2,
               top: (w - h) / 2,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: CLUSTER.gap,
+              justifyContent: 'space-between',
               transform: [{ rotate: `${angle}deg` }],
             }}
           >
-            {controls(i)}
-            {scoreboard}
+            <View style={[styles.spread, { height: CLUSTER.row.h * size }]}>
+              {info(i)}
+              {scoreboard}
+            </View>
+            <View style={[styles.controls, { gap: CLUSTER.rowGap * size }]}>
+              {scoreButtons(i)}
+              {historyButtons(i)}
+            </View>
           </View>
         </View>
       </View>
     );
   };
 
-  // A column of one player's controls in three rows: name and score, buttons, score card.
+  // A column of one player's controls in three rows: name and score, buttons, then undo and redo
+  // beside the score card.
   const stackedSeat = (i: number, flipped: boolean) => (
     <View style={[styles.stackSeat, flipped && styles.flipped]}>
-      {controls(i, true)}
-      {scoreboard}
+      {info(i)}
+      {scoreButtons(i)}
+      <View style={[styles.spread, { width: CLUSTER.stacked.w * size }]}>
+        {historyButtons(i, true)}
+        {scoreboard}
+      </View>
     </View>
   );
 
@@ -184,12 +218,12 @@ export function GameScreen() {
     // player 1 (bottom) on the right, player 2 (top) on the left, turned to face the top.
     content = (
       <View style={styles.row}>
-        <View style={[styles.stackColumn, { justifyContent: 'space-between' }]}>
+        <View style={[styles.stackColumn, { justifyContent: 'space-between', paddingLeft: EDGE }]}>
           {stackedSeat(regions.left[0], true)}
           {tools}
         </View>
         {board}
-        <View style={[styles.stackColumn, { justifyContent: 'flex-end' }]}>{stackedSeat(regions.right[0], false)}</View>
+        <View style={[styles.stackColumn, { justifyContent: 'flex-end', paddingRight: EDGE }]}>{stackedSeat(regions.right[0], false)}</View>
       </View>
     );
   } else if (arrangement === 'wrap') {
@@ -237,13 +271,15 @@ export function GameScreen() {
       {gameOver && (
         <WinBanner
           winner={game.winner!}
-          names={names}
-          colors={settings.colors.slice(0, n)}
-          scores={players.map((i) => game.pegs[i].front)}
+          second={game.second}
+          names={settings.names.map((_, i) => displayName(settings, i))}
+          colors={settings.colors}
+          scores={game.pegs.map((p) => p.front)}
           wins={game.wins.slice(0, n)}
           theme={theme}
           onNewGame={actions.newGame}
-          onUndo={actions.undo}
+          onUndo={() => actions.undo(game.second ?? game.winner!)}
+          onPlayForSecond={canPlayForSecond(game) ? actions.playForSecond : null}
         />
       )}
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} theme={theme} />
@@ -256,17 +292,15 @@ function IconButton(props: {
   label: string;
   theme: Theme;
   size: number;
-  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       onPress={props.onPress}
-      disabled={props.disabled}
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={props.label}
-      style={({ pressed }) => [styles.iconButton, { opacity: props.disabled ? 0.3 : pressed ? 0.5 : 1 }]}
+      style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.5 : 1 }]}
     >
       <Ionicons name={props.icon} size={Math.round(34 * props.size)} color={props.theme.muted} />
     </Pressable>
@@ -288,13 +322,13 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 6 },
   row: { flex: 1, flexDirection: 'row', gap: 6 },
   board: { flex: 1 },
-  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  // The score card sits right beside the centred player's controls.
-  sideStart: { alignItems: 'flex-end' },
-  sideEnd: { alignItems: 'flex-end' },
+  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: EDGE },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  side: { flex: 1 },
   seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   flipped: { transform: [{ rotate: '180deg' }] },
-  reversed: { flexDirection: 'row-reverse' },
+  atRight: { justifyContent: 'flex-end' },
   tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   stackColumn: { alignItems: 'center' },
   stackSeat: { alignItems: 'center', gap: CLUSTER.gap },

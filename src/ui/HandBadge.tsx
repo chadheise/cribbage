@@ -46,7 +46,7 @@ export function HandBadge({ hand, color, size: s }: Props) {
         style,
       ]}
     >
-      <Text style={[styles.text, { fontSize: 22 * s, lineHeight: 27 * s }]}>{format(last)}</Text>
+      <Text allowFontScaling={false} style={[styles.text, { fontSize: 22 * s, lineHeight: 27 * s }]}>{format(last)}</Text>
     </Animated.View>
   );
 }

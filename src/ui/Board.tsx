@@ -14,7 +14,7 @@ import {
   type BoardGeometry,
   type Pt,
 } from '../board/geometry';
-import type { PegName, Pegs } from '../game/logic';
+import { dragPegs, type PegName, type Pegs } from '../game/logic';
 import { haptics } from './haptics';
 import type { Theme } from './theme';
 
@@ -23,8 +23,11 @@ interface Props {
   pegs: Pegs[];
   colors: string[];
   theme: Theme;
-  locked: boolean;
+  /** Which players' pegs can be dragged. */
+  movable: boolean[];
   onMovePeg: (player: number, peg: PegName, target: number) => void;
+  /** Reports the points a drag would add or remove as it moves, and null when it ends. */
+  onDrag: (change: { player: number; delta: number } | null) => void;
 }
 
 /**
@@ -61,7 +64,7 @@ function circles(points: Pt[], r: number): SkPath {
 }
 
 export function Board(props: Props) {
-  const { geo, pegs, colors, theme, locked, onMovePeg } = props;
+  const { geo, pegs, colors, theme, movable, onMovePeg, onDrag } = props;
   const playerCount = geo.playerCount;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
@@ -97,6 +100,10 @@ export function Board(props: Props) {
 
   const toBoard = (x: number, y: number): Pt => ({ x: (x - offX) / scale, y: (y - offY) / scale });
 
+  /** A peg is the front peg only if it is strictly ahead of the player's other one. */
+  const roleOf = (player: number, peg: 0 | 1): PegName =>
+    physical[player][peg] > physical[player][1 - peg] ? 'front' : 'back';
+
   // Gesture callbacks read the latest handlers through a ref, refreshed after each render.
   const handlers = useRef({
     begin: (_x: number, _y: number) => {},
@@ -105,11 +112,11 @@ export function Board(props: Props) {
   });
   const latest: typeof handlers.current = {
     begin: (x, y) => {
-      if (locked) return;
       const q = toBoard(x, y);
       const reach = Math.max(1.5, 26 / scale);
       let best: { player: number; peg: 0 | 1; d: number } | null = null;
       physical.forEach((pp, player) => {
+        if (!movable[player]) return;
         ([0, 1] as const).forEach((peg) => {
           const pt = pegPoint(geo, player, pp[peg], startHoleOf(peg));
           const d = Math.hypot(pt.x - q.x, pt.y - q.y);
@@ -129,18 +136,18 @@ export function Board(props: Props) {
       if (pos !== d.pos) {
         haptics.tick();
         setDrag({ ...d, pos });
+        const now = pegs[d.player];
+        onDrag({ player: d.player, delta: dragPegs(now, roleOf(d.player, d.peg), pos).front - now.front });
       }
     },
     end: () => {
       const d = dragRef.current;
       if (!d) return;
       setDrag(null);
-      const [a, b] = physical[d.player];
-      const mine = d.peg === 0 ? a : b;
-      const other = d.peg === 0 ? b : a;
-      if (d.pos === mine) return;
-      // The dragged peg is the front peg only if it is strictly ahead of the other one.
-      const role: PegName = mine > other ? 'front' : 'back';
+      onDrag(null);
+      // The game can end mid-drag, when another player's winning hand is finished.
+      if (d.pos === physical[d.player][d.peg] || !movable[d.player]) return;
+      const role = roleOf(d.player, d.peg);
       // Leave the dragged peg where it was dropped, so the next update moves the right peg.
       const next = [...physical[d.player]] as Physical;
       next[d.peg] = d.pos;
@@ -191,6 +198,7 @@ export function Board(props: Props) {
                   pegs={anim[player]}
                 />
               ))}
+              <SkunkLines geo={geo} theme={theme} />
               <BoardHoles geo={geo} theme={theme} />
               {players.map((player) => {
                 const dragging = drag?.player === player ? drag.peg : null;
@@ -252,9 +260,39 @@ const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGe
           strokeJoin="round"
         />
       ))}
-      {geo.skunkLines.map(([a, b], i) => (
-        <Line key={i} p1={a} p2={b} color={theme.skunk} strokeWidth={0.16} />
-      ))}
+    </Group>
+  );
+});
+
+/**
+ * The skunk lines, drawn over the progress fills: two lines at 60 (double skunk), one at
+ * 90 (skunk). They fit in the gap between groups, clear of the pegs either side.
+ */
+const SkunkLines = memo(function SkunkLines({ geo, theme }: { geo: BoardGeometry; theme: Theme }) {
+  return (
+    <Group>
+      {geo.skunkLines.map(([a, b], i) => {
+        const double = i === 0;
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        // Unit vector along the track, to set the double line's two strokes apart.
+        const along = { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
+        const shift = (p: Pt, d: number): Pt => ({ x: p.x + along.x * d, y: p.y + along.y * d });
+        return (
+          <Group key={i}>
+            <Line p1={a} p2={b} color={theme.skunkCasing} strokeWidth={double ? 0.86 : 0.64} strokeCap="round" />
+            {(double ? [-0.2, 0.2] : [0]).map((d) => (
+              <Line
+                key={d}
+                p1={shift(a, d)}
+                p2={shift(b, d)}
+                color={theme.skunkLine}
+                strokeWidth={double ? 0.22 : 0.36}
+                strokeCap="round"
+              />
+            ))}
+          </Group>
+        );
+      })}
     </Group>
   );
 });

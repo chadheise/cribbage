@@ -1,12 +1,22 @@
 import {
   addPoints,
   BURST_MS,
+  canPlayForSecond,
+  canRedo,
+  canScore,
+  canUndo,
   createGame,
+  dragPegs,
   endBurst,
+  isGameOver,
   movePeg,
   newGame,
   passCrib,
+  playForSecond,
+  redo,
   resetWins,
+  restoreGame,
+  setPlayerCount,
   skunkLevel,
   undo,
   type GameState,
@@ -66,7 +76,7 @@ describe('score buttons', () => {
     expect(s.pegs[0]).toEqual({ front: 10, back: 0 });
     s = endBurst(s);
     expect(s.pegs[0]).toEqual({ front: 10, back: 0 });
-    expect(s.history).toHaveLength(1);
+    expect(s.undo[0]).toHaveLength(1);
   });
 
   it('-1 after a hand pulls the front peg back without passing the back peg', () => {
@@ -82,7 +92,7 @@ describe('score buttons', () => {
   it('ignores -1 at the start', () => {
     const s = tap(createGame(2), 0, -1, 0);
     expect(s.pegs[0]).toEqual({ front: 0, back: 0 });
-    expect(s.history).toHaveLength(0);
+    expect(s.undo[0]).toHaveLength(0);
   });
 
   it('caps at 121 and records the winner when the burst ends', () => {
@@ -139,7 +149,14 @@ describe('dragging pegs', () => {
 
   it('dropping in place changes nothing', () => {
     const s0 = base();
-    expect(movePeg(s0, 1, 'front', 16).history).toHaveLength(s0.history.length);
+    expect(movePeg(s0, 1, 'front', 16)).toBe(s0);
+  });
+
+  it('previews where a drag would leave the pegs', () => {
+    const pegs = { front: 16, back: 10 };
+    expect(dragPegs(pegs, 'back', 22)).toEqual({ front: 22, back: 16 });
+    expect(dragPegs(pegs, 'back', 12)).toEqual({ front: 16, back: 12 });
+    expect(dragPegs(pegs, 'front', 3)).toEqual({ front: 10, back: 10 });
   });
 
   it('dragging to the game hole wins', () => {
@@ -148,28 +165,107 @@ describe('dragging pegs', () => {
   });
 });
 
-describe('undo', () => {
-  it('reverts a whole hand of taps at once', () => {
+describe('undo and redo', () => {
+  it('reverts and restores a whole hand of taps at once', () => {
     let s = createGame(2);
     s = endBurst(tap(s, 0, 4, 0));
     s = tap(s, 0, 5, 5000);
     s = tap(s, 0, 1, 5100);
-    s = undo(s);
+    s = undo(s, 0);
     expect(s.pegs[0]).toEqual({ front: 4, back: 0 });
     expect(s.burst).toBeNull();
+    s = redo(s, 0);
+    expect(s.pegs[0]).toEqual({ front: 10, back: 4 });
+    expect(canRedo(s, 0)).toBe(false);
   });
 
-  it('reverts a win and its tally', () => {
+  it("leaves other players' scores and hands alone", () => {
+    let s = createGame(3);
+    s = endBurst(tap(s, 0, 4, 0));
+    s = endBurst(tap(s, 1, 7, 5000));
+    s = tap(s, 2, 2, 10_000);
+    s = undo(s, 0);
+    expect(s.pegs.map((p) => p.front)).toEqual([0, 7, 2]);
+    expect(s.burst?.player).toBe(2);
+    expect(canRedo(s, 1)).toBe(false);
+  });
+
+  it('keeps redo when another player scores, but not when the same player does', () => {
+    let s = endBurst(tap(createGame(2), 0, 4, 0));
+    s = undo(s, 0);
+    s = endBurst(tap(s, 1, 5, 5000));
+    expect(canRedo(s, 0)).toBe(true);
+    s = endBurst(tap(s, 0, 1, 10_000));
+    expect(canRedo(s, 0)).toBe(false);
+  });
+
+  it('takes back a win and its tally, and redoes it', () => {
     let s = movePeg(createGame(2), 0, 'front', 121);
     expect(s.wins[0]).toBe(1);
-    s = undo(s);
+    s = undo(s, 0);
     expect(s.winner).toBeNull();
     expect(s.wins[0]).toBe(0);
+    s = redo(s, 0);
+    expect(s.winner).toBe(0);
+    expect(s.wins[0]).toBe(1);
+  });
+
+  it('only undoes the winning score once the game is over', () => {
+    let s = movePeg(createGame(2), 1, 'front', 50);
+    s = movePeg(s, 0, 'front', 121);
+    expect(canUndo(s, 0)).toBe(true);
+    expect(canUndo(s, 1)).toBe(false);
+    expect(undo(s, 1).pegs[1].front).toBe(50);
   });
 
   it('does nothing with no history', () => {
     const s = createGame(2);
-    expect(undo(s).pegs).toEqual(s.pegs);
+    expect(undo(s, 0)).toBe(s);
+    expect(redo(s, 0)).toBe(s);
+  });
+});
+
+describe('playing for second place', () => {
+  const won = () => {
+    let s = movePeg(createGame(3), 1, 'front', 100);
+    s = movePeg(s, 2, 'front', 80);
+    return movePeg(s, 0, 'front', 121);
+  };
+
+  it('is only offered with three players, after a win', () => {
+    expect(canPlayForSecond(createGame(3))).toBe(false);
+    expect(canPlayForSecond(movePeg(createGame(2), 0, 'front', 121))).toBe(false);
+    expect(canPlayForSecond(won())).toBe(true);
+  });
+
+  it('lets the other two play on, without another win', () => {
+    let s = playForSecond(won());
+    expect(isGameOver(s)).toBe(false);
+    expect([0, 1, 2].map((i) => canScore(s, i))).toEqual([false, true, true]);
+    s = movePeg(s, 2, 'front', 121);
+    expect(isGameOver(s)).toBe(true);
+    expect([s.winner, s.second]).toEqual([0, 2]);
+    expect(s.wins).toEqual([1, 0, 0]);
+    expect(canPlayForSecond(s)).toBe(false);
+    // Taking back the last score resumes play for second.
+    s = undo(s, 2);
+    expect(s.second).toBeNull();
+    expect(isGameOver(s)).toBe(false);
+    expect(newGame(s)).toMatchObject({ winner: null, second: null, playOn: false, wins: [1, 0, 0] });
+  });
+
+  it('passes the crib between the two still playing', () => {
+    let s = playForSecond(won()); // the winner had the crib
+    expect(s.crib).toBe(1);
+    s = passCrib(s);
+    expect(s.crib).toBe(2);
+    expect(passCrib(s).crib).toBe(1);
+  });
+
+  it('undoes second place, then the win', () => {
+    const s = movePeg(playForSecond(won()), 1, 'front', 121);
+    const u = undo(undo(s, 1), 0);
+    expect(u).toMatchObject({ winner: null, second: null, playOn: false, wins: [0, 0, 0] });
   });
 });
 
@@ -182,14 +278,37 @@ describe('games', () => {
     expect(s.wins).toEqual([1, 0, 0]);
     expect(s.crib).toBe(1);
     expect(s.pegs[0]).toEqual({ front: 0, back: 0 });
-    expect(s.history).toHaveLength(0);
+    expect(canUndo(s, 0)).toBe(false);
   });
 
-  it('changing the player count resets the tally', () => {
-    let s = movePeg(createGame(2), 0, 'front', 121);
-    s = newGame(s, 3);
+  it('changing the player count keeps scores, wins and undo', () => {
+    let s = newGame(movePeg(createGame(2), 0, 'front', 121));
+    s = movePeg(s, 1, 'front', 30);
+    s = setPlayerCount(s, 3);
     expect(s.playerCount).toBe(3);
-    expect(s.wins).toEqual([0, 0, 0]);
+    expect(s.pegs.map((p) => p.front)).toEqual([0, 30, 0]);
+    expect(s.wins).toEqual([1, 0, 0]);
+    expect(canUndo(s, 1)).toBe(true);
+    // A third player who sits out gets their score back on returning.
+    s = movePeg(s, 2, 'front', 12);
+    s = passCrib(s);
+    s = setPlayerCount({ ...s, crib: 2 }, 2);
+    expect(s.crib).toBe(0);
+    expect(setPlayerCount(s, 3).pegs[2].front).toBe(12);
+  });
+
+  it('keeps the third player win when they drop out', () => {
+    const s = setPlayerCount(movePeg(createGame(3), 2, 'front', 121), 2);
+    expect(s.wins).toEqual([0, 0, 1]);
+    expect(newGame(s).wins).toEqual([0, 0, 1]);
+  });
+
+  it('restores a game saved by an older version', () => {
+    const { undo: _u, redo: _r, second: _s, playOn: _p, ...old } = movePeg(createGame(2), 0, 'front', 40);
+    const s = restoreGame({ ...old, history: [] } as Partial<GameState>);
+    expect(s.pegs[0].front).toBe(40);
+    expect(canUndo(s, 0)).toBe(false);
+    expect(s).not.toHaveProperty('history');
   });
 
   it('resets wins', () => {

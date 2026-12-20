@@ -1,5 +1,5 @@
 import { fitScale, type BoardStyle } from '../../board/geometry';
-import { computeLayout } from '../layout';
+import { CLUSTER, computeLayout, EDGE, SEAT_EDGE } from '../layout';
 
 // Usable landscape areas (after safe-area insets and padding).
 const screens = {
@@ -53,6 +53,18 @@ describe('computeLayout', () => {
         const { top, bottom, left, right } = l.regions;
         expect([...top, ...bottom, ...left, ...right].sort()).toEqual(Array.from({ length: n }, (_, i) => i));
         expect(l.size).toBeGreaterThanOrEqual(0.6);
+        // Controls fit along the edges they're on.
+        const along = (seats: number, extra: number) =>
+          (seats * CLUSTER.row.w + CLUSTER.scoreboard.w(n, true) + extra) * l.size + (seats + (extra ? 1 : 0)) * CLUSTER.gap + 2 * EDGE;
+        if (l.arrangement !== 'stack') {
+          const wide = l.arrangement === 'wrap' ? W - CLUSTER.block.h * l.size - CLUSTER.gap : W;
+          expect(along(bottom.length, CLUSTER.tools.long)).toBeLessThanOrEqual(wide);
+          if (top.length) expect(along(top.length, 0)).toBeLessThanOrEqual(wide);
+          if (right.length) {
+            const seat = CLUSTER.block.w(n) * l.size + 2 * SEAT_EDGE;
+            expect(seat).toBeLessThanOrEqual(H - (l.arrangement === 'short' ? CLUSTER.row.h * l.size + CLUSTER.gap : 0));
+          }
+        }
         // Holes stay at least 5pt apart.
         expect(fitScale(l.geo, W, H)).toBeGreaterThan(5);
       }
