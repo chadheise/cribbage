@@ -3,9 +3,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameScreen } from './src/ui/GameScreen';
 
-// The phone lies flat on the table, where it would flip between landscape directions as
-// it's nudged. Hold one direction so the board never turns under the players.
-ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT).catch(() => {});
+// The phone lies flat on the table, where the screen would turn as it's nudged. Hold it in
+// portrait so the board never turns under the players. GameScreen draws the game sideways.
+ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
 
 export default function App() {
   return (

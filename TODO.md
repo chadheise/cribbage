@@ -33,7 +33,7 @@ Steps still needed to publish to the App Store and Google Play.
 - [ ] Fill in App Store Connect: description, keywords, category (Games › Board or Utilities), age rating and the App Privacy section ("Data not collected").
 - [ ] Fill in the Play Console: store listing, content rating questionnaire and the Data safety form.
 - [ ] Upload the Play Store icon, `assets/brand/play-store-icon.png`, and make the 1024 × 500 feature graphic.
-- [ ] Take landscape screenshots at the sizes each store requires (iPhone, iPad and Android phone).
+- [ ] Take portrait screenshots at the sizes each store requires (iPhone, iPad and Android phone).
 
 ## Build and submit
 

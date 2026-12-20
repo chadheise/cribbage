@@ -24,7 +24,9 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
@@ -38,6 +40,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
+    "test:layouts": "playwright test",
+    "test:layouts:update": "playwright test --update-snapshots",
     "typecheck": "tsc --noEmit",
     "web:build": "expo export --platform web",
     "postinstall": "setup-skia-web public",

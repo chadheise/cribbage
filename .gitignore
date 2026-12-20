@@ -42,3 +42,7 @@ yarn-error.*
 
 # Skia web runtime (copied from node_modules by the postinstall script)
 /public/canvaskit.wasm
+
+# Screenshot test output
+/screenshots/results/
+/screenshots/gallery.html

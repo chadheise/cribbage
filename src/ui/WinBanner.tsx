@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { skunkLevel } from '../game/logic';
 import type { Theme } from './theme';
 
@@ -11,13 +11,20 @@ interface Props {
   scores: number[];
   wins: number[];
   theme: Theme;
+  /** Degrees clockwise to turn the message on the screen, so it faces the winner. */
+  angle: number;
   onNewGame: () => void;
   onUndo: () => void;
   /** Offers to play on for second place; null when that isn't possible. */
   onPlayForSecond: (() => void) | null;
 }
 
-export function WinBanner({ winner, second, names, colors, scores, wins, theme, onNewGame, onUndo, onPlayForSecond }: Props) {
+export function WinBanner({ winner, second, names, colors, scores, wins, theme, angle, onNewGame, onUndo, onPlayForSecond }: Props) {
+  const screen = useWindowDimensions();
+  // The space for the card as the winner sees it, which is the screen on its side after a quarter turn.
+  const sideways = angle % 180 !== 0;
+  const width = sideways ? screen.height : screen.width;
+  const height = sideways ? screen.width : screen.height;
   const players = wins.map((_, i) => i);
   // Skunks count from the moment of the win, so they don't apply once play has gone on.
   const skunks = players
@@ -27,38 +34,52 @@ export function WinBanner({ winner, second, names, colors, scores, wins, theme, 
 
   return (
     <View style={styles.backdrop} pointerEvents="box-none">
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: colors[winner] }]}>
-        <Text style={[styles.title, { color: colors[winner] }]}>{names[winner]} wins!</Text>
-        {second !== null && (
-          <Text style={[styles.second, { color: colors[second] }]}>{names[second]} takes second place</Text>
-        )}
-        {skunks.length > 0 && <Text style={[styles.skunk, { color: theme.skunk }]}>{skunks.join(' · ')}</Text>}
-        <View style={styles.tally}>
-          {players.map((i) => (
-            <Text key={i} style={[styles.tallyText, { color: theme.text }]}>
-              <Text style={{ color: colors[i], fontWeight: '700' }}>{names[i]}</Text> {wins[i]}
-            </Text>
-          ))}
-        </View>
-        <Pressable
-          onPress={onNewGame}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.primary, { backgroundColor: colors[winner], opacity: pressed ? 0.8 : 1 }]}
-        >
-          <Text style={styles.primaryText}>New game</Text>
-        </Pressable>
-        {onPlayForSecond && (
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.area,
+          {
+            width,
+            height,
+            left: (screen.width - width) / 2,
+            top: (screen.height - height) / 2,
+            transform: [{ rotate: `${angle}deg` }],
+          },
+        ]}
+      >
+        <View testID="win-card" style={[styles.card, { backgroundColor: theme.surface, borderColor: colors[winner] }]}>
+          <Text style={[styles.title, { color: colors[winner] }]}>{names[winner]} wins!</Text>
+          {second !== null && (
+            <Text style={[styles.second, { color: colors[second] }]}>{names[second]} takes second place</Text>
+          )}
+          {skunks.length > 0 && <Text style={[styles.skunk, { color: theme.skunk }]}>{skunks.join(' · ')}</Text>}
+          <View style={styles.tally}>
+            {players.map((i) => (
+              <Text key={i} style={[styles.tallyText, { color: theme.text }]}>
+                <Text style={{ color: colors[i], fontWeight: '700' }}>{names[i]}</Text> {wins[i]}
+              </Text>
+            ))}
+          </View>
           <Pressable
-            onPress={onPlayForSecond}
+            onPress={onNewGame}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.secondary, { borderColor: theme.text, opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors[winner], opacity: pressed ? 0.8 : 1 }]}
           >
-            <Text style={[styles.secondaryText, { color: theme.text }]}>Play for second place</Text>
+            <Text style={styles.primaryText}>New game</Text>
           </Pressable>
-        )}
-        <Pressable onPress={onUndo} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.link, { color: theme.muted }]}>Undo last score</Text>
-        </Pressable>
+          {onPlayForSecond && (
+            <Pressable
+              onPress={onPlayForSecond}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.secondary, { borderColor: theme.text, opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.secondaryText, { color: theme.text }]}>Play for second place</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={onUndo} accessibilityRole="button" hitSlop={8}>
+            <Text style={[styles.link, { color: theme.muted }]}>Undo last score</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -67,11 +88,9 @@ export function WinBanner({ winner, second, names, colors, scores, wins, theme, 
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
     backgroundColor: 'rgba(0,0,0,0.3)',
   },
+  area: { position: 'absolute', alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: {
     minWidth: 260,
     maxWidth: 380,

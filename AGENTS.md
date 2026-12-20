@@ -30,10 +30,11 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/game/logic.ts`: pure scoring rules (pegs, bursts, leap-frog, undo, wins). Unit tested.
 - `src/board/geometry.ts`: board layouts (spiral, street, 29) as pure geometry in board units. Unit tested.
 - `src/state/`: Zustand store persisted to AsyncStorage, plus settings types.
-- `src/ui/layout.ts`: pure function choosing which screen edges hold the player controls (unit tested). The app is landscape-only, for a phone lying flat between players.
+- `src/ui/layout.ts`: pure function choosing which screen edges hold the player controls (unit tested). One control size per screen, shared by every player, board and player count. The app is portrait-only, for a phone lying flat between players. Layouts are worked out wider than tall, and `GameScreen` turns the game a quarter turn to fit; settings stays upright in portrait, and the win banner faces the winner.
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
 - `modules/orientation-lock/`: local Expo module (iOS) that stops the screen turning on iOS 26+, where `lockAsync` and `requireFullScreen` are no longer binding. After changing it, run `npx pod-install`.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
+- `screenshots/`: Playwright screenshot tests of every board, player count and screen size (`npm run test:layouts`). After an intended layout change, run `npm run test:layouts:update` and look over the new images.
 - `scripts/generate-brand.mjs`: draws the logo and renders all icons in `assets/` (`npm run brand`). Never edit those images by hand.
 
 Keep game rules and geometry free of React so they stay testable. Run `npm test`, `npm run typecheck` and `npm run lint`.

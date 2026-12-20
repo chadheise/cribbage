@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_STYLES } from '../board/geometry';
 import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
@@ -14,27 +14,56 @@ const THEMES: { value: ThemePref; label: string }[] = [
 ];
 
 interface Props {
-  visible: boolean;
   onClose: () => void;
   theme: Theme;
 }
 
-export function SettingsSheet({ visible, onClose, theme }: Props) {
+/**
+ * The settings dialog, over the game. Tapping outside it closes it. It's drawn in the game
+ * screen rather than in a native modal, which would handle screen orientation its own way.
+ */
+export function SettingsSheet({ onClose, theme }: Props) {
   const settings = useStore((s) => s.settings);
   const gameStarted = useStore((s) => s.game.pegs.some((p) => p.front > 0));
   const { updateSettings, setPlayerCount, setColor, newGame, resetWins } = useStore.getState();
   const insets = useSafeAreaInsets();
 
+  // Android's back button or gesture closes the dialog, not the app.
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => back.remove();
+  }, [onClose]);
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[styles.sheet, { backgroundColor: theme.bg, paddingBottom: insets.bottom }]}>
+    <View
+      accessibilityViewIsModal
+      style={[
+        styles.overlay,
+        {
+          paddingTop: insets.top + 12,
+          paddingBottom: insets.bottom + 12,
+          paddingLeft: insets.left + 12,
+          paddingRight: insets.right + 12,
+        },
+      ]}
+    >
+      {/* Screen readers use the Done button instead. */}
+      <Pressable testID="settings-backdrop" accessible={false} onPress={onClose} style={styles.backdrop} />
+      <View style={[styles.sheet, { backgroundColor: theme.bg, borderColor: theme.border }]}>
         <View style={[styles.header, { borderColor: theme.border }]}>
           <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close settings">
             <Text style={[styles.done, { color: theme.text }]}>Done</Text>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <Section title="Players" theme={theme}>
             <Segmented
               theme={theme}
@@ -128,7 +157,7 @@ export function SettingsSheet({ visible, onClose, theme }: Props) {
           </Section>
         </ScrollView>
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -207,7 +236,18 @@ function ConfirmButton(props: {
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
+  // Wide enough for a row of colours on a small phone, with room to tap either side.
+  sheet: {
+    width: '88%',
+    maxWidth: 560,
+    maxHeight: '100%',
+    flexShrink: 1,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -218,7 +258,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 20, fontWeight: '700' },
   done: { fontSize: 17, fontWeight: '600' },
-  content: { padding: 16, gap: 20, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  content: { padding: 16, gap: 20 },
   section: { gap: 6 },
   sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, marginLeft: 4 },
   card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 12 },

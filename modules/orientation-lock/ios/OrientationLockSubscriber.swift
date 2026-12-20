@@ -9,7 +9,7 @@ import UIKit
  `requireFullScreen`) are only a preference, and an iPad turns the app anyway. The system does
  honour `prefersInterfaceOrientationLocked`, which holds whichever orientation is showing while
  the app fills the screen. expo-screen-orientation doesn't expose it, so it is added here to the
- app's own view controllers. The lock waits until the app fills the screen in landscape.
+ app's own view controllers. The lock waits until the app fills the screen in portrait.
  */
 public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
   private var observers: [NSObjectProtocol] = []
@@ -43,7 +43,7 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
       if let modal = NSClassFromString(name) { addLock(to: modal) }
     }
     refresh(scene)
-    // Lock as soon as the scene first reaches landscape.
+    // Lock as soon as the scene first reaches portrait.
     geometry[ObjectIdentifier(scene)] = scene.observe(\.effectiveGeometry) { [weak self] scene, _ in
       DispatchQueue.main.async { self?.refresh(scene) }
     }
@@ -61,12 +61,12 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
     }
   }
 
-  /// Whether a landscape app has the whole screen. iOS 26 letterboxes it on an iPad held upright
+  /// Whether a portrait app has the whole screen. iOS 26 letterboxes it on an iPad held sideways
   /// but still reports full-screen geometry, so go by how the iPad is being held.
   @MainActor
   private static var fillsScreen: Bool {
     if #available(iOS 27.0, *) { return true }
-    return UIDevice.current.userInterfaceIdiom != .pad || UIDevice.current.orientation.isLandscape
+    return UIDevice.current.userInterfaceIdiom != .pad || UIDevice.current.orientation.isPortrait
   }
 
   /// Overrides `prefersInterfaceOrientationLocked` on one class, leaving UIKit's default alone.
@@ -80,7 +80,7 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
       let window = controller.viewIfLoaded?.window ?? controller.presentingViewController?.viewIfLoaded?.window
       guard let scene = window?.windowScene else { return false }
       let geometry = scene.effectiveGeometry
-      return geometry.interfaceOrientation.isLandscape && (geometry.isInterfaceOrientationLocked || Self.fillsScreen)
+      return geometry.interfaceOrientation.isPortrait && (geometry.isInterfaceOrientationLocked || Self.fillsScreen)
     }
     class_addMethod(controller, selector, imp_implementationWithBlock(prefersLocked), method_getTypeEncoding(original))
   }
