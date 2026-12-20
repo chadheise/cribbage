@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BURST_MS, canPlayForSecond, canRedo, canScore, canUndo, isGameOver } from '../game/logic';
@@ -9,7 +9,7 @@ import { displayName } from '../state/settings';
 import { useStore } from '../state/store';
 import { Board } from './Board';
 import { haptics } from './haptics';
-import { CLUSTER, computeLayout, EDGE } from './layout';
+import { BOARD_GAP, CLUSTER, computeLayout, EDGE, facingAngle, stackSeat } from './layout';
 import { HistoryButtons, PlayerInfo, ScoreButtons } from './PlayerControls';
 import { Scoreboard } from './Scoreboard';
 import { SettingsSheet } from './SettingsSheet';
@@ -24,8 +24,18 @@ export function GameScreen() {
   const game = useStore((s) => s.game);
   const actions = useStore.getState();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const screen = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  // The screen is in portrait, but the game is laid out with the long edges at the top and
+  // bottom, then turned a quarter turn clockwise to fit. Settings isn't turned. A window that
+  // is already wider than tall (a browser, or a tablet that ignores the lock) needs no turn.
+  const turned = screen.height > screen.width;
+  const width = turned ? screen.height : screen.width;
+  const height = turned ? screen.width : screen.height;
+  const insets = turned
+    ? { top: safe.right, right: safe.bottom, bottom: safe.left, left: safe.top }
+    : safe;
 
   // The points a peg drag would add or remove, shown like a hand being scored.
   const [drag, setDrag] = useState<{ player: number; delta: number } | null>(null);
@@ -52,7 +62,7 @@ export function GameScreen() {
   const n = game.playerCount;
   const players = Array.from({ length: n }, (_, i) => i);
   const names = players.map((i) => displayName(settings, i));
-  const anyWins = players.some((i) => game.wins[i] > 0);
+  const showTally = players.some((i) => game.wins[i] > 0 || game.skunks[i] > 0);
 
   const PAD = 6;
   const W = width - insets.left - insets.right - 2 * PAD;
@@ -61,7 +71,7 @@ export function GameScreen() {
     () => computeLayout(W, H, n, settings.boardStyle),
     [W, H, n, settings.boardStyle],
   );
-  const { size, regions, arrangement } = layout;
+  const { size, seatRows, stackRows, regions, arrangement } = layout;
   // Players at the bottom and both short edges: the bottom player is centred on their edge.
   const centred = arrangement === 'short';
 
@@ -118,6 +128,7 @@ export function GameScreen() {
     <View style={styles.board}>
       <Board
         geo={layout.geo}
+        turned={turned}
         pegs={game.pegs}
         colors={settings.colors}
         theme={theme}
@@ -130,8 +141,8 @@ export function GameScreen() {
 
   const scoreboard = (
     <Scoreboard
-      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front, wins: game.wins[i] }))}
-      showWins={anyWins}
+      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front, wins: game.wins[i], skunks: game.skunks[i] }))}
+      showTally={showTally}
       size={size}
       theme={theme}
     />
@@ -143,7 +154,7 @@ export function GameScreen() {
     if (ids.length === 0) return null;
     // When every edge has a player, centre the bottom one, as far as the space allows.
     if (centred && withTools) {
-      const right = (CLUSTER.scoreboard.w(n, true) + CLUSTER.tools.long) * size + CLUSTER.gap;
+      const right = CLUSTER.scoreboard.w(n, true) * size + CLUSTER.tools.w(size) + CLUSTER.gap;
       return (
         <View style={styles.strip}>
           <View style={styles.side} />
@@ -161,113 +172,143 @@ export function GameScreen() {
         {scoreboard}
         {withTools && tools}
         {/* A lone player across the table gets the card mid-edge too, like player 1. */}
-        {!withTools && !atRight && ids.length === 1 && <View style={{ width: CLUSTER.tools.long * size }} />}
+        {!withTools && !atRight && ids.length === 1 && <View style={{ width: CLUSTER.tools.w(size) }} />}
       </View>
     );
   };
 
-  // Controls (and the score card) turned a quarter turn, for players at the short edges.
+  // One player's controls and score card in two rows.
+  const twoRows = (i: number) => (
+    <>
+      <View style={[styles.spread, { height: CLUSTER.row.h * size }]}>
+        {info(i)}
+        {scoreboard}
+      </View>
+      <View style={styles.spread}>
+        {scoreButtons(i)}
+        {historyButtons(i)}
+      </View>
+    </>
+  );
+
+  // Controls and score card in one row or two, turned a quarter turn, for players at the short edges.
   const sideSeat = (i: number | undefined, angle: 90 | -90) => {
     if (i === undefined) return null;
-    const w = CLUSTER.block.w(n) * size;
-    const h = CLUSTER.block.h * size;
+    const w = CLUSTER.seat.w(seatRows) * size;
+    const h = CLUSTER.seat.h(seatRows) * size;
     return (
       <View style={[styles.seat, { width: h }]}>
         <View style={{ width: h, height: w }}>
           <View
-            style={{
-              position: 'absolute',
-              width: w,
-              height: h,
-              left: (h - w) / 2,
-              top: (w - h) / 2,
-              justifyContent: 'space-between',
-              transform: [{ rotate: `${angle}deg` }],
-            }}
+            style={[
+              seatRows === 1 ? styles.spread : styles.seatRows,
+              {
+                position: 'absolute',
+                width: w,
+                height: h,
+                left: (h - w) / 2,
+                top: (w - h) / 2,
+                transform: [{ rotate: `${angle}deg` }],
+              },
+            ]}
           >
-            <View style={[styles.spread, { height: CLUSTER.row.h * size }]}>
-              {info(i)}
-              {scoreboard}
-            </View>
-            <View style={[styles.controls, { gap: CLUSTER.rowGap * size }]}>
-              {scoreButtons(i)}
-              {historyButtons(i)}
-            </View>
+            {seatRows === 1 ? (
+              <>
+                {info(i)}
+                {scoreButtons(i)}
+                {historyButtons(i)}
+                {scoreboard}
+              </>
+            ) : (
+              twoRows(i)
+            )}
           </View>
         </View>
       </View>
     );
   };
 
-  // A column of one player's controls in three rows: name and score, buttons, then undo and redo
-  // beside the score card.
+  // One player's controls beside the 29. Three rows are name and score, buttons, then undo and
+  // redo beside the score card.
   const stackedSeat = (i: number, flipped: boolean) => (
-    <View style={[styles.stackSeat, flipped && styles.flipped]}>
-      {info(i)}
-      {scoreButtons(i)}
-      <View style={[styles.spread, { width: CLUSTER.stacked.w * size }]}>
-        {historyButtons(i, true)}
-        {scoreboard}
-      </View>
+    <View style={[styles.seatRows, stackSeat(stackRows, size), flipped && styles.flipped]}>
+      {stackRows === 2 ? (
+        twoRows(i)
+      ) : (
+        <>
+          {info(i)}
+          {scoreButtons(i)}
+          <View style={styles.spread}>
+            {historyButtons(i, true)}
+            {scoreboard}
+          </View>
+        </>
+      )}
     </View>
   );
 
   let content;
   if (arrangement === 'stack') {
-    // The 29 stands upright between columns of controls, each on its player's right:
-    // player 1 (bottom) on the right, player 2 (top) on the left, turned to face the top.
+    // Both players' controls stand left of the 29, each at their own long edge.
     content = (
       <View style={styles.row}>
-        <View style={[styles.stackColumn, { justifyContent: 'space-between', paddingLeft: EDGE }]}>
+        <View style={styles.stackColumn}>
           {stackedSeat(regions.left[0], true)}
           {tools}
+          {stackedSeat(regions.left[1], false)}
         </View>
         {board}
-        <View style={[styles.stackColumn, { justifyContent: 'flex-end', paddingRight: EDGE }]}>{stackedSeat(regions.right[0], false)}</View>
       </View>
     );
-  } else if (arrangement === 'wrap') {
-    // The short-edge seat runs the full height, beside both long-edge strips.
-    content = (
+  } else {
+    const bottom = strip(regions.bottom, true);
+    const main = (
       <View style={styles.row}>
+        {sideSeat(regions.left[0], 90)}
         <View style={styles.column}>
-          {/* The top player's controls sit at their right end, away from the side seat. */}
-          {strip(regions.top, false, true, true)}
+          {/* Beside a side seat, the top player's controls sit at their right end, away from it. */}
+          {strip(regions.top, false, true, arrangement === 'wrap')}
           {board}
-          {strip(regions.bottom, true)}
+          {seatRows === 1 && bottom}
         </View>
         {sideSeat(regions.right[0], -90)}
       </View>
     );
-  } else {
-    content = (
-      <View style={styles.column}>
-        {strip(regions.top, false, true)}
-        <View style={styles.row}>
-          {sideSeat(regions.left[0], 90)}
-          {board}
-          {sideSeat(regions.right[0], -90)}
+    // One-row seats run the full height, with the bottom strip between them. Two-row seats
+    // are deeper, so the strip goes below them, where it has the full width.
+    content =
+      seatRows === 1 ? (
+        main
+      ) : (
+        <View style={styles.column}>
+          {main}
+          {bottom}
         </View>
-        {strip(regions.bottom, true)}
-      </View>
-    );
+      );
   }
 
   return (
-    <View
-      style={[
-        styles.screen,
-        {
-          backgroundColor: theme.bg,
-          paddingTop: insets.top + PAD,
-          paddingBottom: insets.bottom + PAD,
-          paddingLeft: insets.left + PAD,
-          paddingRight: insets.right + PAD,
-        },
-      ]}
-    >
-      <StatusBar style={theme.dark ? 'light' : 'dark'} />
-      {content}
+    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
+      {/* The clock and battery would sit sideways to the players. */}
+      <StatusBar hidden />
+      <View
+        style={[
+          styles.game,
+          {
+            width,
+            height,
+            left: (screen.width - width) / 2,
+            top: (screen.height - height) / 2,
+            paddingTop: insets.top + PAD,
+            paddingBottom: insets.bottom + PAD,
+            paddingLeft: insets.left + PAD,
+            paddingRight: insets.right + PAD,
+          },
+          turned && styles.turned,
+        ]}
+      >
+        {content}
+      </View>
       {gameOver && (
         <WinBanner
           winner={game.winner!}
@@ -276,13 +317,15 @@ export function GameScreen() {
           colors={settings.colors}
           scores={game.pegs.map((p) => p.front)}
           wins={game.wins.slice(0, n)}
+          skunkTally={game.skunks.slice(0, n)}
           theme={theme}
+          angle={(turned ? 90 : 0) + facingAngle(layout, game.winner!)}
           onNewGame={actions.newGame}
           onUndo={() => actions.undo(game.second ?? game.winner!)}
           onPlayForSecond={canPlayForSecond(game) ? actions.playForSecond : null}
         />
       )}
-      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} theme={theme} />
+      {settingsOpen && <SettingsSheet onClose={closeSettings} theme={theme} />}
     </View>
   );
 }
@@ -302,7 +345,7 @@ function IconButton(props: {
       accessibilityLabel={props.label}
       style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.5 : 1 }]}
     >
-      <Ionicons name={props.icon} size={Math.round(34 * props.size)} color={props.theme.muted} />
+      <Ionicons name={props.icon} size={Math.round(CLUSTER.tools.icon * props.size)} color={props.theme.muted} />
     </Pressable>
   );
 }
@@ -318,19 +361,21 @@ function useKeepAwakeWhilePlaying(playing: boolean) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  column: { flex: 1, gap: 6 },
-  row: { flex: 1, flexDirection: 'row', gap: 6 },
+  screen: { flex: 1, overflow: 'hidden' },
+  game: { position: 'absolute' },
+  turned: { transform: [{ rotate: '90deg' }] },
+  column: { flex: 1, gap: BOARD_GAP },
+  row: { flex: 1, flexDirection: 'row', gap: BOARD_GAP },
   board: { flex: 1 },
-  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: EDGE },
+  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: CLUSTER.gap, paddingHorizontal: EDGE },
   controls: { flexDirection: 'row', alignItems: 'center' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  seatRows: { justifyContent: 'space-between' },
   side: { flex: 1 },
   seat: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   flipped: { transform: [{ rotate: '180deg' }] },
-  atRight: { justifyContent: 'flex-end' },
+  atRight: { justifyContent: 'flex-end', paddingLeft: CLUSTER.gap },
   tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  stackColumn: { alignItems: 'center' },
-  stackSeat: { alignItems: 'center', gap: CLUSTER.gap },
-  iconButton: { padding: 10 },
+  stackColumn: { alignItems: 'center', justifyContent: 'space-between', paddingLeft: EDGE },
+  iconButton: { padding: CLUSTER.tools.pad },
 });

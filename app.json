@@ -3,7 +3,7 @@
     "name": "Cribbage Board",
     "slug": "cribbage-board",
     "version": "1.0.0",
-    "orientation": "landscape",
+    "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -33,7 +33,7 @@
       [
         "expo-screen-orientation",
         {
-          "initialOrientation": "LANDSCAPE_RIGHT"
+          "initialOrientation": "PORTRAIT_UP"
         }
       ],
       [

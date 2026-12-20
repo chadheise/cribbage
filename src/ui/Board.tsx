@@ -1,6 +1,6 @@
 import { Canvas, Circle, Group, Line, Path, Skia, type SkPath } from '@shopify/react-native-skia';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
@@ -20,6 +20,8 @@ import type { Theme } from './theme';
 
 interface Props {
   geo: BoardGeometry;
+  /** Whether the board is drawn turned a quarter turn clockwise on the screen. */
+  turned: boolean;
   pegs: Pegs[];
   colors: string[];
   theme: Theme;
@@ -64,7 +66,7 @@ function circles(points: Pt[], r: number): SkPath {
 }
 
 export function Board(props: Props) {
-  const { geo, pegs, colors, theme, movable, onMovePeg, onDrag } = props;
+  const { geo, turned, pegs, colors, theme, movable, onMovePeg, onDrag } = props;
   const playerCount = geo.playerCount;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
@@ -98,7 +100,12 @@ export function Board(props: Props) {
     setDragState(d);
   };
 
-  const toBoard = (x: number, y: number): Pt => ({ x: (x - offX) / scale, y: (y - offY) / scale });
+  const toBoard = (touchX: number, touchY: number): Pt => {
+    // Native touches arrive in the board's own directions. On the web they're measured from the
+    // top left of the turned board as it appears on screen, so turn them back.
+    const [x, y] = turned && Platform.OS === 'web' ? [touchY, size.h - touchX] : [touchX, touchY];
+    return { x: (x - offX) / scale, y: (y - offY) / scale };
+  };
 
   /** A peg is the front peg only if it is strictly ahead of the player's other one. */
   const roleOf = (player: number, peg: 0 | 1): PegName =>

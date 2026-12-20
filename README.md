@@ -13,29 +13,33 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - Drag the front peg to correct the current score.
   - The points being added or removed show beside the score as you drag.
 - **Undo and redo for each player**, next to their score buttons. They step through that player's own hands and drags, including a win, and leave everyone else's score alone.
-- **2 or 3 players.** Names are optional; unnamed players go by their peg colour. Switching between 2 and 3 keeps the scores and win totals.
+- **2 or 3 players.** Names are optional; unnamed players go by their peg colour, and Settings can clear all the names at once. Switching between 2 and 3 keeps the scores, wins and skunks.
 - **Board layouts:**
   - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
-- **One surface, made for the table:** the app runs in landscape with the phone lying flat between players. The whole screen is the board, with each lane tinted in its player's colour.
+- **One surface, made for the table:** the phone lies flat between players, who sit along its long edges. The screen stays in portrait with the game drawn sideways on it, while settings shows upright in portrait. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
-  - Every seat also has a card, to the right of undo and redo (beside the name and score at the short edges), listing all players' scores and games won, facing that player, so nobody has to read scores upside down.
+  - Every player's name, score and buttons are the same size. The size depends only on the screen, not on the board or the number of players.
+  - Every seat also has a card, to the right of undo and redo (beside the name and score where a seat has two rows), listing all players' scores, games won and skunks, facing that player, so nobody has to read scores upside down.
   - Where the controls go depends on the board:
 
     | Board | 2 players | 3 players |
     | --- | --- | --- |
     | Spiral | Long edges: player 1 at the bottom, player 2 at the top | Player 1 at the bottom, player 2 at the top, player 3 at the right short edge |
-    | Street | Long edges, with smaller controls so the board fills more of the screen | Player 1 centred at the bottom, the others at the short edges (long edges on small phones) |
-    | 29 | The 29 stands upright between players at the long edges, with a column of controls either side, on each player's right: name and score, then buttons, then undo and redo beside the score card. Player 2's column is turned to face the top | As for the street board |
+    | Street | As for the spiral | Player 1 at the bottom, the others at the short edges, or seated as for the spiral if that makes the board bigger (as on tablets) |
+    | 29 | Both players' controls are to the left of the upright 29: player 1's at the bottom, player 2's at the top, turned to face the top. Each takes two or three rows, whichever leaves room for a bigger board | As for the street board |
+
+  - Seats at the short edges take one row on tablets. Phones are too narrow for that, so there they take two rows, above player 1's controls.
 - **Progress fill:** each lane fills with its player's colour as the score grows.
 - **Crib marker:** tap it to pass the crib. It passes clockwise around the table.
 - **Skunk lines:** a double line after hole 60 and a single line after hole 90, drawn over the progress fill.
 - **Light, dark or system theme.**
 - **Winning:**
+  - The win message faces the winner.
   - The game ends at 121, with skunk (under 91) and double-skunk (under 61) callouts.
   - With 3 players, the other two can play on for second place. Only the first win counts in the tally.
-  - A running win tally is kept, and can be reset in Settings. It shows once someone has won.
+  - A running tally of wins and skunks is kept for each player. "1W 3S" means one win, and skunked three times, where a double skunk counts as two. Skunks are judged when the game is won, so playing on for second doesn't change them. The tally can be reset in Settings (tap outside the dialog to close it). It shows once someone has won.
   - The loser of the last game gets the first crib.
 - **The screen stays awake** during a game, and the game is saved automatically.
 
@@ -47,7 +51,7 @@ npx expo start       # then press i (iOS simulator), a (Android emulator) or sca
 npm run web          # run in a browser
 ```
 
-The app is locked to landscape and doesn't turn with the device, so turn the device sideways once it loads, then lay it flat. From iOS 27 the system ignores the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still from the moment it's in landscape. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
+The app is locked to portrait and doesn't turn with the device. Lay it flat with a long edge facing each player. From iOS 27 the system ignores the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still from the moment it's in portrait. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
 
 ### On your phone with Expo Go
 
@@ -134,14 +138,23 @@ The first time you open the app, iOS blocks it. Go to **Settings → General →
 npm test             # unit tests for the scoring rules and board geometry
 npm run typecheck
 npm run lint
+npm run test:layouts # screenshot tests of the layouts
 ```
+
+The screenshot tests draw every board with 2 and 3 players on nine screens, from a small phone to a 13-inch iPad. They compare each with its reference image in `screenshots/`, and check that all players' controls are the same size and that nothing overlaps or runs off the screen. They use the web build, so fonts differ slightly from a real device. Screen sizes are listed in [screenshots/devices.ts](screenshots/devices.ts).
+
+- Before the first run, get the browser with `npx playwright install chromium`.
+- After an intended change, run `npm run test:layouts:update` to replace the reference images.
+- Each run also writes `screenshots/gallery.html`, a grid of all the images for leaving feedback.
+- Reference images are per operating system. The ones here are from macOS.
 
 | Path | What it holds |
 | --- | --- |
 | `src/game/logic.ts` | Scoring rules: pegs, hand bursts, leap-frog, undo, wins, crib |
 | `src/board/geometry.ts` | Board layouts as pure geometry (one unit = one hole spacing) |
 | `src/state/` | Settings and the Zustand store, persisted with AsyncStorage |
-| `src/ui/layout.ts` | Chooses which screen edges the controls use so the board is as large as possible |
+| `src/ui/layout.ts` | Sets the control size for the screen and chooses which edges the controls use |
+| `screenshots/` | Screenshot tests of the layouts |
 | `src/ui/` | Screen, Skia board, player controls, settings sheet, win banner |
 
 To add a board layout, write a function in `geometry.ts` that returns a centre line and the 120 hole positions along it, then add it to `BOARD_STYLES`. Lanes, the progress fill, skunk lines and hit-testing all come from that data.
