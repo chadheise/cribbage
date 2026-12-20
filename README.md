@@ -13,7 +13,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - Drag the front peg to correct the current score.
   - The points being added or removed show beside the score as you drag.
 - **Undo and redo for each player**, next to their score buttons. They step through that player's own hands and drags, including a win, and leave everyone else's score alone.
-- **2 or 3 players.** Names are optional; unnamed players go by their peg colour. Switching between 2 and 3 keeps the scores and win totals.
+- **2 or 3 players.** Names are optional; unnamed players go by their peg colour, and Settings can clear all the names at once. Switching between 2 and 3 keeps the scores, wins and skunks.
 - **Board layouts:**
   - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
@@ -21,7 +21,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 - **One surface, made for the table:** the phone lies flat between players, who sit along its long edges. The screen stays in portrait with the game drawn sideways on it, while settings shows upright in portrait. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
   - Every player's name, score and buttons are the same size. The size depends only on the screen, not on the board or the number of players.
-  - Every seat also has a card, to the right of undo and redo (beside the name and score where a seat has two rows), listing all players' scores and games won, facing that player, so nobody has to read scores upside down.
+  - Every seat also has a card, to the right of undo and redo (beside the name and score where a seat has two rows), listing all players' scores, games won and skunks, facing that player, so nobody has to read scores upside down.
   - Where the controls go depends on the board:
 
     | Board | 2 players | 3 players |
@@ -39,7 +39,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - The win message faces the winner.
   - The game ends at 121, with skunk (under 91) and double-skunk (under 61) callouts.
   - With 3 players, the other two can play on for second place. Only the first win counts in the tally.
-  - A running win tally is kept, and can be reset in Settings (tap outside the dialog to close it). It shows once someone has won.
+  - A running tally of wins and skunks is kept for each player. "1W 3S" means one win, and skunked three times, where a double skunk counts as two. Skunks are judged when the game is won, so playing on for second doesn't change them. The tally can be reset in Settings (tap outside the dialog to close it). It shows once someone has won.
   - The loser of the last game gets the first crib.
 - **The screen stays awake** during a game, and the game is saved automatically.
 

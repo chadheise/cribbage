@@ -311,6 +311,47 @@ describe('games', () => {
     expect(s).not.toHaveProperty('history');
   });
 
+  describe('skunk tally', () => {
+    const at = (...scores: number[]) =>
+      scores.reduce((s, score, i) => (score ? movePeg(s, i, 'front', score) : s), createGame(scores.length));
+    const win = (s: GameState, player: number) => movePeg(s, player, 'front', 121);
+
+    it('counts a skunk as one and a double skunk as two, against the loser', () => {
+      expect(win(at(0, 91), 0).skunks).toEqual([0, 0, 0]);
+      expect(win(at(0, 90), 0).skunks).toEqual([0, 1, 0]);
+      expect(win(at(0, 60), 0).skunks).toEqual([0, 2, 0]);
+      expect(win(at(0, 70, 30), 0).skunks).toEqual([0, 1, 2]);
+    });
+
+    it('adds up over games: one win, a skunk and a double skunk is 1W 3S', () => {
+      let s = newGame(win(at(0, 100), 0));
+      s = newGame(win(movePeg(s, 0, 'front', 80), 1));
+      s = win(movePeg(s, 0, 'front', 40), 1);
+      expect([s.wins[0], s.skunks[0]]).toEqual([1, 3]);
+    });
+
+    it('takes back only that win\'s skunks on undo, and counts them again on redo', () => {
+      let s = win(newGame(win(at(0, 80), 0)), 0);
+      expect(s.skunks).toEqual([0, 3, 0]);
+      s = undo(s, 0);
+      expect(s.skunks).toEqual([0, 1, 0]);
+      expect(redo(s, 0).skunks).toEqual([0, 3, 0]);
+    });
+
+    it('is settled by the first win, whatever happens in the play for second', () => {
+      const s = movePeg(playForSecond(win(at(0, 80, 95), 0)), 1, 'front', 121);
+      expect(s.second).toBe(1);
+      expect(s.skunks).toEqual([0, 1, 0]);
+    });
+
+    it('starts from zero for games saved without it, and resets with the wins', () => {
+      const { skunks, winSkunks, ...old } = win(at(0, 80), 0);
+      expect([skunks, winSkunks]).toEqual([[0, 1, 0], [0, 1, 0]]);
+      expect(undo(restoreGame(old), 0).skunks).toEqual([0, 0, 0]);
+      expect(resetWins(win(at(0, 80), 0)).skunks).toEqual([0, 0, 0]);
+    });
+  });
+
   it('resets wins', () => {
     const s = resetWins(movePeg(createGame(2), 0, 'front', 121));
     expect(s.wins).toEqual([0, 0, 0]);

@@ -62,7 +62,7 @@ export function GameScreen() {
   const n = game.playerCount;
   const players = Array.from({ length: n }, (_, i) => i);
   const names = players.map((i) => displayName(settings, i));
-  const anyWins = players.some((i) => game.wins[i] > 0);
+  const showTally = players.some((i) => game.wins[i] > 0 || game.skunks[i] > 0);
 
   const PAD = 6;
   const W = width - insets.left - insets.right - 2 * PAD;
@@ -141,8 +141,8 @@ export function GameScreen() {
 
   const scoreboard = (
     <Scoreboard
-      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front, wins: game.wins[i] }))}
-      showWins={anyWins}
+      players={players.map((i) => ({ name: names[i], color: settings.colors[i], score: game.pegs[i].front, wins: game.wins[i], skunks: game.skunks[i] }))}
+      showTally={showTally}
       size={size}
       theme={theme}
     />
@@ -289,7 +289,8 @@ export function GameScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      {/* The clock and battery would sit sideways to the players. */}
+      <StatusBar hidden />
       <View
         style={[
           styles.game,
@@ -316,6 +317,7 @@ export function GameScreen() {
           colors={settings.colors}
           scores={game.pegs.map((p) => p.front)}
           wins={game.wins.slice(0, n)}
+          skunkTally={game.skunks.slice(0, n)}
           theme={theme}
           angle={(turned ? 90 : 0) + facingAngle(layout, game.winner!)}
           onNewGame={actions.newGame}

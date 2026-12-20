@@ -10,6 +10,8 @@ interface Props {
   colors: string[];
   scores: number[];
   wins: number[];
+  /** Times each player has been skunked so far, doubles counting twice. */
+  skunkTally: number[];
   theme: Theme;
   /** Degrees clockwise to turn the message on the screen, so it faces the winner. */
   angle: number;
@@ -19,7 +21,7 @@ interface Props {
   onPlayForSecond: (() => void) | null;
 }
 
-export function WinBanner({ winner, second, names, colors, scores, wins, theme, angle, onNewGame, onUndo, onPlayForSecond }: Props) {
+export function WinBanner({ winner, second, names, colors, scores, wins, skunkTally, theme, angle, onNewGame, onUndo, onPlayForSecond }: Props) {
   const screen = useWindowDimensions();
   // The space for the card as the winner sees it, which is the screen on its side after a quarter turn.
   const sideways = angle % 180 !== 0;
@@ -56,7 +58,7 @@ export function WinBanner({ winner, second, names, colors, scores, wins, theme, 
           <View style={styles.tally}>
             {players.map((i) => (
               <Text key={i} style={[styles.tallyText, { color: theme.text }]}>
-                <Text style={{ color: colors[i], fontWeight: '700' }}>{names[i]}</Text> {wins[i]}
+                <Text style={{ color: colors[i], fontWeight: '700' }}>{names[i]}</Text> {wins[i]}W{skunkTally[i] > 0 ? ` ${skunkTally[i]}S` : ''}
               </Text>
             ))}
           </View>

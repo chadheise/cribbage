@@ -56,8 +56,8 @@ const HISTORY_W = 2 * HISTORY_BUTTON;
 const ICON = 34;
 const ICON_PAD = 10;
 
-/** Width of the score card, sized for three-digit scores, with or without games won. */
-const cardWidth = (players: number, wins: boolean) => (players > 2 ? (wins ? 134 : 88) : wins ? 150 : 100);
+/** Width of the score card, sized for three-digit scores, with or without the tally of wins and skunks. */
+const cardWidth = (players: number, tally: boolean) => (players > 2 ? (tally ? 156 : 88) : tally ? 180 : 100);
 
 /** Control cluster footprints at size 1, in points. */
 export const CLUSTER = {
@@ -83,8 +83,8 @@ export const CLUSTER = {
     gap: SEAT_GAP,
   },
   /**
-   * The all-players score card shown at every seat: each score, then games won. Layouts
-   * leave room for the wins from the start, so the controls don't resize at the first win.
+   * The all-players score card shown at every seat: each score, then games won and skunks. Layouts
+   * leave room for the tally from the start, so the controls don't resize at the first win.
    */
   scoreboard: { w: cardWidth },
   /** The settings button: an icon that scales, with padding that doesn't. */
@@ -149,7 +149,8 @@ export function stackSeat(rows: StackRows, size: number) {
     const width = Math.max(INFO_W + cardWidth(2, true), BUTTONS_W + HISTORY_W) + SEAT_GAP;
     return { width: width * size, height: CLUSTER.seat.h(2) * size };
   }
-  return { width: BUTTONS_W * size, height: (2 * INFO_H + BUTTON) * size + 2 * CLUSTER.gap };
+  const width = Math.max(BUTTONS_W, HISTORY_BUTTON + cardWidth(2, true));
+  return { width: width * size, height: (2 * INFO_H + BUTTON) * size + 2 * CLUSTER.gap };
 }
 
 /** Height of the whole column beside the 29: both players, with settings between them. */

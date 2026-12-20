@@ -5,13 +5,14 @@ import { DEFAULT_SETTINGS } from '../src/state/settings';
 import { computeLayout } from '../src/ui/layout';
 import { DEVICES, usable, type Device } from './devices';
 
-/** Opens the app part-way through a game, with three-digit scores and wins so everything is at its widest. */
+/** Opens the app part-way through a game, with three-digit scores, wins and skunks so everything is at its widest. */
 async function openGame(page: Page, device: Device, boardStyle: BoardStyle, playerCount: 2 | 3, winner: number | null = null) {
   const settings = { ...DEFAULT_SETTINGS, boardStyle, playerCount, theme: 'light' };
   const game = {
     ...createGame(playerCount),
     pegs: [{ front: 104, back: 92 }, { front: 87, back: 81 }, { front: 112, back: 100 }],
     wins: [2, 1, 3],
+    skunks: [0, 3, 12],
   };
   if (winner !== null) {
     game.winner = winner;
@@ -54,6 +55,24 @@ function measure(page: Page) {
 type Box = { left: number; top: number; right: number; bottom: number };
 const overlap = (a: Box, b: Box) =>
   Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+
+test('resets the player names from settings', async ({ page }) => {
+  await openGame(page, DEVICES[0], 'spiral', 2);
+  await page.getByLabel('Settings').click();
+  const reset = page.getByText('Reset player names');
+  await expect(reset).toBeHidden(); // Nobody has a name yet.
+  await page.getByPlaceholder('Red (optional name)').fill('Ann');
+  await page.getByPlaceholder('Blue (optional name)').fill('Bo');
+  await expect(page.getByLabel('Ann score 104')).toBeAttached();
+  await reset.click();
+  await expect(page.getByPlaceholder('Red (optional name)')).toHaveValue('Ann'); // It asks first.
+  await expect(page).toHaveScreenshot('reset-names.png');
+  await page.getByText('Tap again to reset names').click();
+  await expect(page.getByPlaceholder('Red (optional name)')).toHaveValue('');
+  await expect(page.getByPlaceholder('Blue (optional name)')).toHaveValue('');
+  await expect(page.getByLabel('Red score 104')).toBeAttached();
+  await expect(reset).toBeHidden();
+});
 
 for (const device of DEVICES) {
   test(`${device.id}-settings`, async ({ page }) => {

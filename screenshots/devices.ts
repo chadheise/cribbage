@@ -1,6 +1,6 @@
 /**
- * Screens to check the layout on, in portrait points. Insets are the safe areas: the status
- * bar, notch or Dynamic Island above, and the home indicator below.
+ * Screens to check the layout on, in portrait points. Insets are the safe areas: the notch
+ * or Dynamic Island above (the app hides the status bar, but iPads may keep its space), and the home indicator below.
  */
 export interface Device {
   id: string;
@@ -13,8 +13,8 @@ export interface Device {
 const ends = (top: number, bottom: number) => ({ top, right: 0, bottom, left: 0 });
 
 export const DEVICES: Device[] = [
-  { id: 'small-android', name: 'Small Android phone', width: 360, height: 640, insets: ends(24, 0) },
-  { id: 'iphone-se', name: 'iPhone SE', width: 375, height: 667, insets: ends(20, 0) },
+  { id: 'small-android', name: 'Small Android phone', width: 360, height: 640, insets: ends(0, 0) },
+  { id: 'iphone-se', name: 'iPhone SE', width: 375, height: 667, insets: ends(0, 0) },
   { id: 'iphone-13-mini', name: 'iPhone 13 mini', width: 375, height: 812, insets: ends(50, 34) },
   { id: 'iphone-17', name: 'iPhone 17', width: 402, height: 874, insets: ends(62, 34) },
   { id: 'iphone-18-pro-max', name: 'iPhone 18 Pro Max', width: 440, height: 956, insets: ends(62, 34) },

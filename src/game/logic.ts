@@ -42,6 +42,10 @@ export interface GameState {
   /** The remaining players chose to play on for second place. */
   playOn: boolean;
   wins: number[];
+  /** Per player: times they've been skunked, with a double skunk counting as two. */
+  skunks: number[];
+  /** What the current win added to `skunks`, so undoing the win can take it back. */
+  winSkunks: number[];
   crib: number;
   /** Per player: their pegs before each of their moves, oldest first. */
   undo: Pegs[][];
@@ -50,6 +54,8 @@ export interface GameState {
 }
 
 export type SkunkLevel = 'none' | 'skunk' | 'double';
+
+const SKUNK_COUNT: Record<SkunkLevel, number> = { none: 0, skunk: 1, double: 2 };
 
 const perPlayer = <T>(make: () => T): T[] => Array.from({ length: MAX_PLAYERS }, make);
 
@@ -65,6 +71,8 @@ export function createGame(playerCount = 2): GameState {
     second: null,
     playOn: false,
     wins: perPlayer(() => 0),
+    skunks: perPlayer(() => 0),
+    winSkunks: perPlayer(() => 0),
     crib: 0,
     undo: perPlayer(() => []),
     redo: perPlayer(() => []),
@@ -99,9 +107,10 @@ function withPegs(state: GameState, player: number, pegs: Pegs): Pegs[] {
 }
 
 /**
- * Brings the finishing places and the win tally in line with the pegs: players in the game
+ * Brings the finishing places and the tally of wins and skunks in line with the pegs: players in the game
  * hole keep their order, newcomers are placed after them, and anyone taken back out of it
- * (by undo) loses their place.
+ * (by undo) loses their place. Skunks are judged at the moment of the win, so playing on for
+ * second place doesn't change them.
  */
 function updatePlaces(state: GameState): GameState {
   const home = (i: number) => state.pegs[i].front >= WINNING_SCORE;
@@ -112,12 +121,17 @@ function updatePlaces(state: GameState): GameState {
   const winner = order[0] ?? null;
   const second = order[1] ?? null;
   if (winner === state.winner && second === state.second) return state;
-  let wins = state.wins;
+  let { wins, skunks, winSkunks } = state;
   if (winner !== state.winner) {
     const old = state.winner;
     wins = wins.map((w, i) => Math.max(0, w + Number(i === winner) - Number(i === old)));
+    const before = winSkunks;
+    winSkunks = state.pegs.map(({ front }, i) =>
+      winner === null || i === winner || i >= state.playerCount ? 0 : SKUNK_COUNT[skunkLevel(front)],
+    );
+    skunks = skunks.map((n, i) => Math.max(0, n + winSkunks[i] - before[i]));
   }
-  return { ...state, winner, second, wins, playOn: state.playOn && winner !== null };
+  return { ...state, winner, second, wins, skunks, winSkunks, playOn: state.playOn && winner !== null };
 }
 
 /** Players still on the track. */
@@ -269,11 +283,12 @@ export function redo(state: GameState, player: number): GameState {
   });
 }
 
-/** Starts a new game, keeping the wins tally. The previous game's loser gets the first crib. */
+/** Starts a new game, keeping the tally of wins and skunks. The previous game's loser gets the first crib. */
 export function newGame(state: GameState): GameState {
   return {
     ...createGame(state.playerCount),
     wins: [...state.wins],
+    skunks: [...state.skunks],
     crib: state.winner === null ? state.crib : lowestScorer(state),
   };
 }
@@ -287,8 +302,9 @@ export function setPlayerCount(state: GameState, playerCount: number): GameState
   return { ...next, playerCount, crib: next.crib < playerCount ? next.crib : 0 };
 }
 
+/** Clears the tally of wins and skunks. */
 export function resetWins(state: GameState): GameState {
-  return { ...state, wins: perPlayer(() => 0) };
+  return { ...state, wins: perPlayer(() => 0), skunks: perPlayer(() => 0), winSkunks: perPlayer(() => 0) };
 }
 
 /** Passes the crib clockwise, skipping a winner who is sitting out the play for second. */

@@ -75,7 +75,7 @@ export function SettingsSheet({ onClose, theme }: Props) {
               onChange={(n) => setPlayerCount(n as 2 | 3)}
             />
             {gameStarted && (
-              <Text style={[styles.hint, { color: theme.muted }]}>Changing players keeps the scores and wins.</Text>
+              <Text style={[styles.hint, { color: theme.muted }]}>Changing players keeps the scores, wins and skunks.</Text>
             )}
             {Array.from({ length: settings.playerCount }, (_, i) => (
               <View key={i} style={styles.playerRow}>
@@ -114,6 +114,16 @@ export function SettingsSheet({ onClose, theme }: Props) {
                 </View>
               </View>
             ))}
+            {settings.names.some((name) => name !== '') && (
+              <ConfirmButton
+                theme={theme}
+                icon="person-remove-outline"
+                label="Reset player names"
+                confirmLabel="Tap again to reset names"
+                needsConfirm
+                onConfirm={() => updateSettings({ names: settings.names.map(() => '') })}
+              />
+            )}
           </Section>
 
           <Section title="Board" theme={theme}>
@@ -149,8 +159,8 @@ export function SettingsSheet({ onClose, theme }: Props) {
             <ConfirmButton
               theme={theme}
               icon="trophy-outline"
-              label="Reset win tally"
-              confirmLabel="Tap again to reset wins"
+              label="Reset wins and skunks"
+              confirmLabel="Tap again to reset both"
               needsConfirm
               onConfirm={resetWins}
             />
