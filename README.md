@@ -18,7 +18,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
   - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
-- **One surface, made for the table:** the phone lies flat between players, who sit along its long edges. The screen stays in portrait with the game drawn sideways on it, while settings shows upright in portrait. The whole screen is the board, with each lane tinted in its player's colour.
+- **One surface, made for the table:** the phone or tablet lies flat between players, who sit along its long edges. Phones stay in portrait with the game drawn sideways, while settings and the keyboard show upright in portrait. Tablets stay in landscape, with the game, settings and keyboard all the same way up. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
   - Every player's name, score and buttons are the same size. The size depends only on the screen, not on the board or the number of players.
   - Every seat also has a card, to the right of undo and redo (beside the name and score where a seat has two rows), listing all players' scores, games won and skunks, facing that player, so nobody has to read scores upside down.
@@ -51,7 +51,7 @@ npx expo start       # then press i (iOS simulator), a (Android emulator) or sca
 npm run web          # run in a browser
 ```
 
-The app is locked to portrait and doesn't turn with the device. Lay it flat with a long edge facing each player. From iOS 27 the system ignores the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still from the moment it's in portrait. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
+The app is held in portrait on phones and landscape on tablets, and doesn't turn with the device. Lay it flat with a long edge facing each player. Recent versions of iOS ignore the usual orientation settings, so a small native module ([modules/orientation-lock](modules/orientation-lock)) holds the screen still. iPads no longer let an app turn the screen itself: an iPad held upright when the app opens starts in portrait, and stays in landscape from the moment it's turned. Before iOS 26 there's no such lock for iPads, so the screen turns with the device. On Android, a config plugin ([plugins/with-game-category.js](plugins/with-game-category.js)) declares the app a game, because Android 16 and later ignore the lock on tablets otherwise. The module isn't part of Expo Go: there, on iOS 27, the screen still turns.
 
 ### On your phone with Expo Go
 
@@ -70,7 +70,7 @@ Use a development build if your Expo Go is a different SDK version, or once the 
 
 - **Locally, with the phone connected by cable:** `npx expo run:ios --device` (needs Xcode) or `npx expo run:android --device` (needs Android Studio and USB debugging turned on).
 - **In the cloud with EAS, no Xcode needed:**
-  1. `npx eas-cli@latest login`, then `npx eas-cli@latest build:configure` to create `eas.json`.
+  1. `npx eas-cli@latest login`, then `npx eas-cli@latest init` to link the project to your Expo account.
   2. `npx eas-cli@latest build --profile development --platform ios` (or `android`).
   3. Install the build from the link EAS gives you, then run `npx expo start` and open the project in the installed app.
 
@@ -169,8 +169,12 @@ npm run brand        # needs Google Chrome
 
 App icons, the splash images and the favicon go in `assets/`; SVG logos and the Play Store icon go in `assets/brand/`. The wordmark is set in Fredoka SemiBold (SIL Open Font License).
 
-Icons and the splash screen are built into the native app. If you already have an `ios/` folder, run `npx expo prebuild --platform ios` before building again. Then check the signing team in Xcode, as described in [Build and install](#build-and-install), because prebuild can clear it.
+Icons, the splash screen and the screen orientation settings are built into the native app. If you already have an `ios/` folder, run `npx expo prebuild --platform ios` before building again. Then check the signing team in Xcode, as described in [Build and install](#build-and-install), because prebuild can clear it.
 
 ## Releasing
 
-See [TODO.md](TODO.md) for the steps still needed before the app can ship to the App Store and Google Play.
+- App Store: follow [docs/app-store-guide.md](docs/app-store-guide.md). The store screenshots are in `docs/app-store-screenshots/`, taken by [scripts/store-screenshots.mjs](scripts/store-screenshots.mjs).
+- Google Play: see [TODO.md](TODO.md).
+- The privacy policy and support page are in the `nibblybits` website repository.
+
+The Nibbly Bits logo in Settings (`assets/nibbly-bits*.png`) is copied from `design/logo/apps/` in that repository. Change it there, not here.

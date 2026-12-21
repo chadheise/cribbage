@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOARD_STYLES } from '../board/geometry';
 import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
@@ -12,6 +12,13 @@ const THEMES: { value: ThemePref; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
+
+const SITE = 'www.nibblybits.dev';
+const PRIVACY_URL = 'https://nibblybits.dev/cribbageboard/privacy/';
+
+const openLink = (url: string) => {
+  Linking.openURL(url).catch(() => {});
+};
 
 interface Props {
   onClose: () => void;
@@ -165,6 +172,33 @@ export function SettingsSheet({ onClose, theme }: Props) {
               onConfirm={resetWins}
             />
           </Section>
+
+          <Section title="About" theme={theme}>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => openLink(PRIVACY_URL)}
+              hitSlop={8}
+              style={({ pressed }) => [styles.action, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Ionicons name="lock-closed-outline" size={20} color={theme.text} />
+              <Text style={[styles.actionText, styles.linkText, { color: theme.text }]}>Privacy policy</Text>
+              <Ionicons name="open-outline" size={18} color={theme.muted} />
+            </Pressable>
+          </Section>
+
+          <Pressable
+            accessibilityLabel={`Nibbly Bits, ${SITE}`}
+            accessibilityRole="link"
+            onPress={() => openLink(`https://${SITE}/`)}
+            style={({ pressed }) => [styles.maker, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Image
+              accessible={false}
+              source={theme.dark ? require('../../assets/nibbly-bits-dark.png') : require('../../assets/nibbly-bits.png')}
+              style={styles.makerLogo}
+            />
+            <Text style={[styles.makerLink, { color: theme.muted }]}>{SITE}</Text>
+          </Pressable>
         </ScrollView>
       </View>
     </View>
@@ -289,4 +323,8 @@ const styles = StyleSheet.create({
   segmentText: { fontSize: 13, fontWeight: '600' },
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   actionText: { fontSize: 16, fontWeight: '600' },
+  linkText: { flex: 1 },
+  maker: { alignSelf: 'center', alignItems: 'center', gap: 8, padding: 8 },
+  makerLogo: { width: 160, height: 96 },
+  makerLink: { fontSize: 15, textDecorationLine: 'underline' },
 });

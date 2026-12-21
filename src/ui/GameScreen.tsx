@@ -27,9 +27,9 @@ export function GameScreen() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const screen = useWindowDimensions();
   const safe = useSafeAreaInsets();
-  // The screen is in portrait, but the game is laid out with the long edges at the top and
-  // bottom, then turned a quarter turn clockwise to fit. Settings isn't turned. A window that
-  // is already wider than tall (a browser, or a tablet that ignores the lock) needs no turn.
+  // The game is laid out with the long edges at the top and bottom. Phones are in portrait, so
+  // there it's turned a quarter turn clockwise to fit. Settings isn't turned. A screen that is
+  // already wider than tall (a tablet, or a browser window) needs no turn.
   const turned = screen.height > screen.width;
   const width = turned ? screen.height : screen.width;
   const height = turned ? screen.width : screen.height;
@@ -289,7 +289,7 @@ export function GameScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-      {/* The clock and battery would sit sideways to the players. */}
+      {/* On phones, the clock and battery would sit sideways to the players. */}
       <StatusBar hidden />
       <View
         style={[

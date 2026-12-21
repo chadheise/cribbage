@@ -3,11 +3,11 @@ import { BOARD_STYLES, fitScale, type BoardStyle } from '../src/board/geometry';
 import { createGame } from '../src/game/logic';
 import { DEFAULT_SETTINGS } from '../src/state/settings';
 import { computeLayout } from '../src/ui/layout';
-import { DEVICES, usable, type Device } from './devices';
+import { DEVICES, isTurned, usable, type Device } from './devices';
 
 /** Opens the app part-way through a game, with three-digit scores, wins and skunks so everything is at its widest. */
-async function openGame(page: Page, device: Device, boardStyle: BoardStyle, playerCount: 2 | 3, winner: number | null = null) {
-  const settings = { ...DEFAULT_SETTINGS, boardStyle, playerCount, theme: 'light' };
+async function openGame(page: Page, device: Device, boardStyle: BoardStyle, playerCount: 2 | 3, winner: number | null = null, theme: 'light' | 'dark' = 'light') {
+  const settings = { ...DEFAULT_SETTINGS, boardStyle, playerCount, theme };
   const game = {
     ...createGame(playerCount),
     pegs: [{ front: 104, back: 92 }, { front: 87, back: 81 }, { front: 112, back: 100 }],
@@ -74,6 +74,27 @@ test('resets the player names from settings', async ({ page }) => {
   await expect(reset).toBeHidden();
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`links to the privacy policy and Nibbly Bits from settings, ${colorScheme}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const opened: string[] = [];
+      Object.assign(window, { opened, open: (url: string) => void opened.push(String(url)) });
+    });
+    await openGame(page, DEVICES[0], 'spiral', 2, null, colorScheme);
+    await page.getByLabel('Settings').click();
+    await page.getByText('Privacy policy').click();
+    const maker = page.getByLabel(/^Nibbly Bits/);
+    await maker.click();
+    expect(await page.evaluate(() => (window as unknown as { opened: string[] }).opened)).toEqual([
+      'https://nibblybits.dev/cribbageboard/privacy/',
+      'https://www.nibblybits.dev/',
+    ]);
+    // The logo has its own version for each theme.
+    await expect(maker).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveScreenshot(`about-${colorScheme}.png`);
+  });
+}
+
 for (const device of DEVICES) {
   test(`${device.id}-settings`, async ({ page }) => {
     await openGame(page, device, 'twentynine', 2);
@@ -88,12 +109,14 @@ for (const device of DEVICES) {
     const { W, H } = usable(device);
     const { geo } = computeLayout(W, H, 2, 'twentynine');
     const box = (await page.locator('canvas').boundingBox())!;
-    const scale = fitScale(geo, box.height, box.width);
+    const turned = isTurned(device);
+    const scale = turned ? fitScale(geo, box.height, box.width) : fitScale(geo, box.width, box.height);
     const onScreen = (hole: number) => {
       const p = geo.holes[0][hole];
+      const [dx, dy] = [(p.x - geo.width / 2) * scale, (p.y - geo.height / 2) * scale];
       return {
-        x: box.x + box.width / 2 - (p.y - geo.height / 2) * scale,
-        y: box.y + box.height / 2 + (p.x - geo.width / 2) * scale,
+        x: box.x + box.width / 2 + (turned ? -dy : dx),
+        y: box.y + box.height / 2 + (turned ? dx : dy),
       };
     };
     const [from, to] = [onScreen(104), onScreen(110)];

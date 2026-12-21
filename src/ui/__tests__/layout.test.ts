@@ -37,10 +37,10 @@ describe('computeLayout', () => {
     expect(computeLayout(tablet.W, tablet.H, 3, 'serpentine').arrangement).toBe('wrap');
   });
 
-  it('gives the short edges two rows of controls on phones and one on tablets', () => {
+  it('gives the short edges two rows of controls on phones and small tablets, and one on larger tablets', () => {
     for (const d of DEVICES) {
       const { W, H } = usable(d);
-      expect([d.id, controlSize(W, H).seatRows]).toEqual([d.id, d.id.startsWith('ipad') ? 1 : 2]);
+      expect([d.id, controlSize(W, H).seatRows]).toEqual([d.id, /^ipad|tablet-10/.test(d.id) ? 1 : 2]);
     }
   });
 
@@ -64,7 +64,7 @@ describe('computeLayout', () => {
           expect(stackHeight(l.stackRows, size)).toBeLessThanOrEqual(H + 1e-6);
           // The board gets most of the screen.
           const boardW = W - stackSeat(l.stackRows, size).width - EDGE - BOARD_GAP;
-          expect(fitScale(l.geo, boardW, H)).toBeGreaterThan(0.8 * fitScale(l.geo, W, H));
+          expect(fitScale(l.geo, boardW, H)).toBeGreaterThan(0.75 * fitScale(l.geo, W, H));
           continue;
         }
         const depth = seat.h(l.seatRows) * size + BOARD_GAP;

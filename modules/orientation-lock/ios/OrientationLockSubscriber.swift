@@ -5,11 +5,15 @@ import UIKit
 /**
  Stops the screen turning with the device on iOS 26 and later.
 
- From iOS 27 the supported orientations (and so expo-screen-orientation's lock and
- `requireFullScreen`) are only a preference, and an iPad turns the app anyway. The system does
- honour `prefersInterfaceOrientationLocked`, which holds whichever orientation is showing while
- the app fills the screen. expo-screen-orientation doesn't expose it, so it is added here to the
- app's own view controllers. The lock waits until the app fills the screen in portrait.
+ The supported orientations (and so expo-screen-orientation's lock) are only a preference on an
+ iPad, and from iOS 27 on a phone too, so the system turns the app anyway. It does honour
+ `prefersInterfaceOrientationLocked`, which holds whichever orientation is showing while the app
+ fills the screen. expo-screen-orientation doesn't expose it, so it is added here to the app's
+ own view controllers. The lock waits until the screen is the way it should be: landscape on an
+ iPad, portrait on a phone.
+
+ Leave `ios.requireFullScreen` off. With it, iOS 27 draws a landscape app sideways on an iPad
+ held upright, while the keyboard stays upright.
  */
 public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
   private var observers: [NSObjectProtocol] = []
@@ -22,13 +26,6 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
     observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] note in
       guard let scene = note.object as? UIWindowScene else { return }
       MainActor.assumeIsolated { self?.watch(scene) }
-    })
-    // Leaving the letterbox needn't change the scene's own geometry, so also check once a
-    // turn of the device has finished animating.
-    observers.append(center.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { self?.refresh(scene) }
-      }
     })
   }
 
@@ -43,7 +40,7 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
       if let modal = NSClassFromString(name) { addLock(to: modal) }
     }
     refresh(scene)
-    // Lock as soon as the scene first reaches portrait.
+    // Lock as soon as the scene first reaches the right orientation.
     geometry[ObjectIdentifier(scene)] = scene.observe(\.effectiveGeometry) { [weak self] scene, _ in
       DispatchQueue.main.async { self?.refresh(scene) }
     }
@@ -61,13 +58,8 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
     }
   }
 
-  /// Whether a portrait app has the whole screen. iOS 26 letterboxes it on an iPad held sideways
-  /// but still reports full-screen geometry, so go by how the iPad is being held.
   @MainActor
-  private static var fillsScreen: Bool {
-    if #available(iOS 27.0, *) { return true }
-    return UIDevice.current.userInterfaceIdiom != .pad || UIDevice.current.orientation.isPortrait
-  }
+  private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
   /// Overrides `prefersInterfaceOrientationLocked` on one class, leaving UIKit's default alone.
   @available(iOS 26.0, *)
@@ -79,8 +71,8 @@ public class OrientationLockSubscriber: ExpoAppDelegateSubscriber {
     let prefersLocked: @convention(block) (UIViewController) -> Bool = { controller in
       let window = controller.viewIfLoaded?.window ?? controller.presentingViewController?.viewIfLoaded?.window
       guard let scene = window?.windowScene else { return false }
-      let geometry = scene.effectiveGeometry
-      return geometry.interfaceOrientation.isPortrait && (geometry.isInterfaceOrientationLocked || Self.fillsScreen)
+      let orientation = scene.effectiveGeometry.interfaceOrientation
+      return Self.isPad ? orientation.isLandscape : orientation.isPortrait
     }
     class_addMethod(controller, selector, imp_implementationWithBlock(prefersLocked), method_getTypeEncoding(original))
   }
