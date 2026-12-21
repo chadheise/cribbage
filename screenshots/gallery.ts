@@ -2,11 +2,11 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOARD_STYLES } from '../src/board/geometry';
 import { CLUSTER, controlSize } from '../src/ui/layout';
-import { DEVICES, usable } from './devices';
+import { DEVICES, isTurned, usable } from './devices';
 
 /**
  * Writes screenshots/gallery.html after each run: every reference image in a grid, with a
- * verdict and a note on each, to copy out as text. Images are turned so player 1 is at the bottom.
+ * verdict and a note on each, to copy out as text. Phone images are turned so player 1 is at the bottom.
  */
 export default function writeGallery() {
   const dir = `reference-${process.platform}`;
@@ -17,6 +17,7 @@ export default function writeGallery() {
       name: d.name,
       width: d.width,
       height: d.height,
+      turned: isTurned(d),
       button: Math.round(CLUSTER.button * size),
       seatRows,
       shots: [2, 3].flatMap((n) =>
@@ -52,13 +53,14 @@ section{padding:28px 0 12px}section p{margin:4px 0 14px;color:var(--soft)}
 .grid{display:grid;gap:22px 16px;grid-template-columns:repeat(3,minmax(0,1fr))}
 figure{margin:0}figcaption{font-weight:600;margin-bottom:6px}
 .shot{display:block;position:relative;container-type:size;width:100%;min-height:0;padding:0;border:0;border-radius:8px;overflow:hidden;background:none;cursor:zoom-in}
-img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg)}.shot img{width:100cqh;height:100cqw}
+img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.shot img{width:100cqw;height:100cqh}
+img.turned{transform:translate(-50%,-50%) rotate(-90deg)}.shot img.turned{width:100cqh;height:100cqw}
 .verdict{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.verdict button{flex:1;white-space:nowrap}
 .good[aria-pressed=true]{background:var(--good);color:var(--bg);border-color:var(--good)}
 .bad[aria-pressed=true]{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 textarea{display:block;width:100%;min-height:48px;padding:10px;resize:vertical}
 dialog{max-width:none;max-height:none;width:100vw;height:100dvh;border:0;padding:16px;background:#120d09}
-dialog[open]{display:grid;place-items:center}dialog img{max-width:calc(100dvh - 32px);max-height:calc(100vw - 32px)}
+dialog[open]{display:grid;place-items:center}dialog img{max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px)}dialog img.turned{max-width:calc(100dvh - 32px);max-height:calc(100vw - 32px)}
 dialog button{position:fixed;top:12px;right:12px}
 #text:not([hidden]){margin:16px 0;min-height:200px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -83,7 +85,7 @@ for(const d of devices)$('device').add(new Option(d.name));
 $('list').innerHTML=devices.map(d=>\`<section data-device="\${d.name}"><h2>\${d.name}</h2>
 <p>\${d.width} × \${d.height} points. Score buttons are \${d.button} points wide; side seats have \${d.seatRows===1?'one row':'two rows'}.</p>
 <div class="grid">\${d.shots.map(s=>\`<figure id="\${s.id}" data-board="\${s.board}" data-players="\${s.players}"><figcaption>\${s.board}, \${s.players} players</figcaption>
-<button class="shot" style="aspect-ratio:\${d.height}/\${d.width}" aria-label="Enlarge \${d.name}, \${s.board}, \${s.players} players"><img loading="lazy" src="\${dir}/\${s.id}.png" width="\${d.width}" height="\${d.height}" alt="\${s.board} board with \${s.players} players on \${d.name}"></button>
+<button class="shot" style="aspect-ratio:\${d.turned?d.height/d.width:d.width/d.height}" aria-label="Enlarge \${d.name}, \${s.board}, \${s.players} players"><img class="\${d.turned?'turned':''}" loading="lazy" src="\${dir}/\${s.id}.png" width="\${d.width}" height="\${d.height}" alt="\${s.board} board with \${s.players} players on \${d.name}"></button>
 <div class="verdict"><button class="good" data-v="good">Looks good</button><button class="bad" data-v="bad">Needs work</button></div>
 <textarea id="note-\${s.id}" rows="1" placeholder="Notes" aria-label="Notes on \${d.name}, \${s.board}, \${s.players} players"></textarea></figure>\`).join('')}</div></section>\`).join('');
 const show=()=>{
@@ -101,7 +103,7 @@ for(const id of['board','players','device'])$(id).addEventListener('change',filt
 $('list').addEventListener('input',e=>save(e.target.closest('figure').id,{t:e.target.value}));
 $('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const f=b.closest('figure');
   if(b.dataset.v)return save(f.id,{v:notes[f.id]?.v===b.dataset.v?'':b.dataset.v});
-  const i=$('zoom').querySelector('img'),s=f.querySelector('img');i.src=s.src;i.alt=s.alt;$('zoom').showModal()});
+  const i=$('zoom').querySelector('img'),s=f.querySelector('img');i.src=s.src;i.alt=s.alt;i.className=s.className;$('zoom').showModal()});
 $('zoom').addEventListener('click',()=>$('zoom').close());
 $('copy').addEventListener('click',async()=>{
   const lines=devices.flatMap(d=>d.shots.map(s=>[d,s,notes[s.id]||{}])).filter(([,,n])=>n.v||n.t?.trim())

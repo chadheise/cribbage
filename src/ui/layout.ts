@@ -1,9 +1,10 @@
 import { createBoard, fitScale, type BoardGeometry, type BoardStyle } from '../board/geometry';
 
 /**
- * The phone lies flat between the players, with its long edges facing players 1 and 2. All
- * layouts here are in that view: wider than tall, with player 1 at the bottom. The screen itself
- * is in portrait, so GameScreen turns the result a quarter turn to fit it. Controls face their
+ * The device lies flat between the players, with its long edges facing players 1 and 2. All
+ * layouts here are in that view: wider than tall, with player 1 at the bottom. Tablets are in
+ * landscape and show it as it is. Phones are in portrait, so there GameScreen turns the result a
+ * quarter turn to fit. Controls face their
  * players, and seats run clockwise in turn order, so the crib passes clockwise.
  * - long: along the long edges. Player 1 at the bottom, player 2 across the top (turned to
  *   face the far side). Spiral and street with 2 players.
