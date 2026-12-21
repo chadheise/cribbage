@@ -45,7 +45,7 @@ Do this before submitting. The link in the app's settings goes to the privacy pa
 ### 3. Commit the app changes
 
 - [x] Commit and push the app changes to the `app-store-prep` branch.
-- [ ] Merge that branch. EAS leaves out files that git ignores, such as `ios/`, and generates the native project itself.
+- [x] Merge that branch into `main`. EAS leaves out files that git ignores, such as `ios/`, and generates the native project itself.
 
 ### 4. Link the project to Expo
 
