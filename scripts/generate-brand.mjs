@@ -20,15 +20,11 @@ const chrome = [
 ].find((p) => p && existsSync(p));
 if (!chrome) throw new Error('Google Chrome not found. Set CHROME to its path.');
 
-const COLOR = {
-  red: '#D64545',
-  blue: '#3A7BD5',
-  track: '#FCF5E8',
-  hole: '#3B2614',
-  wood: ['#5C3E24', '#38230F'],
-  woodFlat: '#4A301A',
-  night: ['#2A1F16', '#120C07'],
-};
+// The app's own colours: the light and dark themes in src/ui/theme.ts, and the first two pegs
+// in src/state/settings.ts. Android's icon background is also set in app.json.
+const PEGS = { red: '#D64545', blue: '#3A7BD5' };
+const LIGHT = { ...PEGS, bg: '#E6CB9F', track: '#FCF5E8', edge: '#A27A4C', hole: '#4A3522' };
+const DARK = { ...PEGS, bg: '#1C1510', track: '#A08A72', edge: '#CDB497', hole: '#0B0806' };
 
 // ---------- the mark, in a 1024 box ----------
 const C = 512;
@@ -68,7 +64,10 @@ const peg = (p, color, rim) => dot(p, 54, rim) + dot(p, 40, color);
 const pegs = (red, blue, rim) =>
   peg(point(OUTER, RED_AT / (HOLES - 1)), red, rim) + peg(point(INNER, BLUE_AT / (HOLES - 1)), blue, rim);
 
-const mark = ({ red = COLOR.red, blue = COLOR.blue, track = COLOR.track, hole = COLOR.hole, detail = true } = {}) =>
+/** The line round the track, as on the app's board. Goes under the mark. */
+const outline = (color) => arc(MID, 1, 262, color) + dot([C, C], 90, color);
+const mark = ({ red, blue, track, hole, edge }, { detail = true, edged = true } = {}) =>
+  (edged ? outline(edge) : '') +
   arc(MID, 1, 238, track) +
   dot([C, C], 78, track) +
   lanes(red, blue) +
@@ -85,47 +84,42 @@ const svg = (body, w = 1024, h = 1024, box = `0 0 ${w} ${h}`) =>
 // The C's opening makes it look left-heavy, so it sits a little right of centre.
 const place = (scale, body, dx = 14) =>
   `<g transform="translate(${C + dx} ${C}) scale(${scale}) translate(${-C} ${-C})">${body}</g>`;
-const ground = ([top, bottom], rx = 0) =>
-  `<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>` +
-  `<rect width="1024" height="1024" rx="${rx}" fill="url(#g)"/>`;
+const ground = (color, rx = 0) => `<rect width="1024" height="1024" rx="${rx}" fill="${color}"/>`;
 
-const gray = { red: '#8C8C8C', blue: '#5A5A5A', track: '#FFFFFF', hole: '#1A1A1A' };
-// Lighter lanes and a muted track suit a dark home screen.
-const night = { red: '#E05A5A', blue: '#4F8FE6', track: '#EADBC5', hole: '#1C1510' };
+// iOS colours this one itself, from its shades of gray.
+const GRAY = { bg: '#1A1A1A', red: '#8C8C8C', blue: '#5A5A5A', track: '#FFFFFF', edge: '#FFFFFF', hole: '#1A1A1A' };
 
 const word = (name, size, x, y, color) =>
   `<path transform="translate(${x} ${y}) scale(${size / 1000})" d="${words[name].d}" fill="${color}"/>`;
-const horizontal = (color, edge) =>
+const horizontal = (color, edged) =>
   svg(
-    `<g transform="translate(-92 -92)">${edge}${mark()}</g>` +
+    `<g transform="translate(-92 -92)">${mark(LIGHT, { edged })}</g>` +
       word('Cribbage', 400, 930, 400, color) +
       word('Board', 400, 930, 762, color),
     2590,
     840,
   );
-// On a pale background the cream track needs the outline it has on the app's board.
-const outline = arc(MID, 1, 262, '#A27A4C') + dot([C, C], 90, '#A27A4C');
 
 const vectors = {
-  'mark.svg': svg(mark()),
-  'mark-on-light.svg': svg(outline + mark()),
+  'mark.svg': svg(mark(LIGHT, { edged: false })),
+  'mark-on-light.svg': svg(mark(LIGHT)),
   'mark-mono.svg': svg(silhouette('#3B2A19')),
-  'logo-on-light.svg': horizontal('#3B2A19', outline),
-  'logo-on-dark.svg': horizontal('#F0E5D6', ''),
+  'logo-on-light.svg': horizontal('#3B2A19', true),
+  'logo-on-dark.svg': horizontal('#F0E5D6', false),
 };
 
 // Android shows at least the middle 66/108 of each layer: a circle 626 across here.
 const ANDROID = 0.68;
 const rasters = {
-  'icon.png': [svg(ground(COLOR.wood) + place(0.98, mark())), 1024],
-  'icon-dark.png': [svg(ground(COLOR.night) + place(0.98, mark(night))), 1024],
-  'icon-tinted.png': [svg(ground(['#2B2B2B', '#0D0D0D']) + place(0.98, mark(gray))), 1024],
-  'android-icon-foreground.png': [svg(place(ANDROID, mark(), 8)), 1024, true],
+  'icon.png': [svg(ground(LIGHT.bg) + place(0.98, mark(LIGHT))), 1024],
+  'icon-dark.png': [svg(ground(DARK.bg) + place(0.98, mark(DARK))), 1024],
+  'icon-tinted.png': [svg(ground(GRAY.bg) + place(0.98, mark(GRAY, { edged: false }))), 1024],
+  'android-icon-foreground.png': [svg(place(ANDROID, mark(LIGHT), 8)), 1024, true],
   'android-icon-monochrome.png': [svg(place(ANDROID, silhouette('#FFFFFF'), 8)), 1024, true],
-  'splash-icon.png': [svg(outline + mark()), 1024, true],
-  'splash-icon-dark.png': [svg(mark(night)), 1024, true],
-  'favicon.png': [svg(ground(COLOR.wood, 220) + place(1.06, mark({ detail: false }))), 64, true],
-  'play-store-icon.png': [svg(ground(COLOR.wood) + place(0.98, mark())), 512],
+  'splash-icon.png': [svg(mark(LIGHT)), 1024, true],
+  'splash-icon-dark.png': [svg(mark(DARK)), 1024, true],
+  'favicon.png': [svg(ground(LIGHT.bg, 220) + place(1.06, mark(LIGHT, { detail: false }))), 64, true],
+  'play-store-icon.png': [svg(ground(LIGHT.bg) + place(0.98, mark(LIGHT))), 512],
 };
 
 // ---------- output ----------
