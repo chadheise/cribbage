@@ -1,4 +1,4 @@
-import { Canvas, Circle, Group, Line, Path, Skia, type SkPath } from '@shopify/react-native-skia';
+import { Canvas, Circle, Group, Line, Path, RoundedRect, Skia, type SkPath } from '@shopify/react-native-skia';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -139,7 +139,7 @@ export function Board(props: Props) {
     update: (x, y) => {
       const d = dragRef.current;
       if (!d) return;
-      const { pos } = nearestPosition(geo, d.player, toBoard(x, y), startHoleOf(d.peg));
+      const { pos } = nearestPosition(geo, d.player, toBoard(x, y), startHoleOf(d.peg), d.pos);
       if (pos !== d.pos) {
         haptics.tick();
         setDrag({ ...d, pos });
@@ -241,20 +241,48 @@ function withDrag(pp: Physical, peg: 0 | 1, pos: number): Physical {
 
 /** The track, with each player's lane tinted in their colour like a painted board. */
 const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGeometry; theme: Theme; colors: string[] }) {
-  const track = useMemo(() => pathFrom(geo.trackPath), [geo]);
+  const tracks = useMemo(() => geo.trackPaths.map(pathFrom), [geo]);
+  const rect = geo.trackRect;
+  const edge = TRACK_EDGE / 2;
   // Lanes stop at the last hole; the game hole is shared.
   const lanes = useMemo(() => geo.lanePaths.map((l) => pathFrom(l.slice(0, -1))), [geo]);
   return (
     <Group>
-      <Path
-        path={track}
-        color={theme.trackEdge}
-        style="stroke"
-        strokeWidth={geo.bandWidth + TRACK_EDGE}
-        strokeCap="round"
-        strokeJoin="round"
-      />
-      <Path path={track} color={theme.track} style="stroke" strokeWidth={geo.bandWidth} strokeCap="round" strokeJoin="round" />
+      {rect && (
+        <>
+          <RoundedRect
+            x={rect.x - edge}
+            y={rect.y - edge}
+            width={rect.width + 2 * edge}
+            height={rect.height + 2 * edge}
+            r={rect.r + edge}
+            color={theme.trackEdge}
+          />
+          <RoundedRect x={rect.x} y={rect.y} width={rect.width} height={rect.height} r={rect.r} color={theme.track} />
+        </>
+      )}
+      {tracks.map((track, i) => (
+        <Path
+          key={`edge-${i}`}
+          path={track}
+          color={theme.trackEdge}
+          style="stroke"
+          strokeWidth={geo.bandWidth + TRACK_EDGE}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      ))}
+      {tracks.map((track, i) => (
+        <Path
+          key={`band-${i}`}
+          path={track}
+          color={theme.track}
+          style="stroke"
+          strokeWidth={geo.bandWidth}
+          strokeCap="round"
+          strokeJoin="round"
+        />
+      ))}
       {lanes.map((lane, i) => (
         <Path
           key={i}
@@ -273,7 +301,7 @@ const BoardBase = memo(function BoardBase({ geo, theme, colors }: { geo: BoardGe
 
 /**
  * The skunk lines, drawn over the progress fills: two lines at 60 (double skunk), one at
- * 90 (skunk). They fit in the gap between groups, clear of the pegs either side.
+ * 90 (skunk). On the classic board they mark its two ends. They fit in the gap between groups, clear of the pegs either side.
  */
 const SkunkLines = memo(function SkunkLines({ geo, theme }: { geo: BoardGeometry; theme: Theme }) {
   return (
@@ -329,29 +357,49 @@ interface FillProps {
 
 /**
  * Colours the player's lane from the start up to their front peg, like a progress bar.
- * It stops at hole 120, so it never bridges the gap to the detached game hole.
+ * It stops at hole 120, so it never bridges the gap to the detached game hole. On a board
+ * pegged twice round, it shows the lap under way, over the whole lane shaded for the first.
  */
 function ProgressFill({ geo, player, color, opacity, pegs: [a, b] }: FillProps) {
   const lane = useMemo(() => pathFrom(geo.lanePaths[player]), [geo, player]);
   const progress = geo.laneProgress[player];
+  const twoLaps = geo.laps === 2;
   const end = useDerivedValue(() => {
     const pos = Math.max(a.value, b.value);
     const i = Math.max(0, Math.min(119, Math.floor(pos)));
     const t = Math.max(0, Math.min(1, pos - i));
-    return progress[i] + (progress[i + 1] - progress[i]) * t;
+    // From hole 60 the second lap starts again from the start.
+    const from = twoLaps && i === 60 ? 0 : progress[i];
+    return from + (progress[i + 1] - from) * t;
   });
+  const firstLapDone = useDerivedValue(() => (twoLaps && Math.max(a.value, b.value) > 60 ? opacity * 0.45 : 0));
   return (
-    <Path
-      path={lane}
-      color={color}
-      opacity={opacity}
-      style="stroke"
-      strokeWidth={1.0}
-      strokeCap="round"
-      strokeJoin="round"
-      start={0}
-      end={end}
-    />
+    <Group>
+      {twoLaps && (
+        <Path
+          path={lane}
+          color={color}
+          opacity={firstLapDone}
+          style="stroke"
+          strokeWidth={1.0}
+          strokeCap="round"
+          strokeJoin="round"
+          start={0}
+          end={progress[60]}
+        />
+      )}
+      <Path
+        path={lane}
+        color={color}
+        opacity={opacity}
+        style="stroke"
+        strokeWidth={1.0}
+        strokeCap="round"
+        strokeJoin="round"
+        start={0}
+        end={end}
+      />
+    </Group>
   );
 }
 

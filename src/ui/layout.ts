@@ -1,4 +1,4 @@
-import { createBoard, fitScale, type BoardGeometry, type BoardStyle } from '../board/geometry';
+import { boardStyleFor, createBoard, fitScale, type BoardGeometry, type BoardStyle } from '../board/geometry';
 
 /**
  * The device lies flat between the players, with its long edges facing players 1 and 2. All
@@ -7,7 +7,8 @@ import { createBoard, fitScale, type BoardGeometry, type BoardStyle } from '../b
  * quarter turn to fit. Controls face their
  * players, and seats run clockwise in turn order, so the crib passes clockwise.
  * - long: along the long edges. Player 1 at the bottom, player 2 across the top (turned to
- *   face the far side). Spiral and street with 2 players.
+ *   face the far side). Spiral, street and classic with 2 players: on the classic board each
+ *   player's own track is the one on their side.
  * - stack: both players' controls in one column left of the upright 29, with settings between
  *   them: player 1's at the bottom, player 2's at the top, turned to face the top. Each takes
  *   three rows (narrower) or two (shorter), whichever fits and gives the bigger board. The 29
@@ -221,6 +222,7 @@ function boardFor(style: BoardStyle, players: number, aspect: number) {
 
 /** Picks the control size for the screen, then the arrangement that draws the biggest board. */
 export function computeLayout(W: number, H: number, players: number, style: BoardStyle): ScreenLayout {
+  style = boardStyleFor(style, players);
   const { size, seatRows } = controlSize(W, H);
   let best: { c: Candidate; geo: BoardGeometry; scale: number } | null = null;
   for (const c of candidates(W, H, players, style, size, seatRows)) {

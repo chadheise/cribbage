@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAppIcon, setAppIcon, type AppIcon } from '../../modules/app-icon';
-import { BOARD_STYLES } from '../board/geometry';
+import { boardStylesFor } from '../board/geometry';
 import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
 import { useStore } from '../state/store';
 import type { Theme } from './theme';
@@ -163,7 +163,7 @@ export function SettingsSheet({ onClose, theme }: Props) {
             <Segmented
               theme={theme}
               value={settings.boardStyle}
-              options={BOARD_STYLES}
+              options={boardStylesFor(settings.playerCount)}
               onChange={(boardStyle) => updateSettings({ boardStyle })}
             />
           </Section>
@@ -288,7 +288,7 @@ function Segmented<T extends string | number>(props: {
             key={String(o.value)}
             onPress={() => props.onChange(o.value)}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             style={[styles.segment, selected && { backgroundColor: theme.surface }, selected && styles.segmentOn]}
           >
             <Text

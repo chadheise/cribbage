@@ -15,9 +15,10 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
 - **Undo and redo for each player**, next to their score buttons. They step through that player's own hands and drags, including a win, and leave everyone else's score alone.
 - **2 or 3 players.** Names are optional; unnamed players go by their peg colour, and Settings can clear all the names at once. Switching between 2 and 3 keeps the scores, wins and skunks.
 - **Board layouts:**
-  - Spiral: the classic elongated board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
+  - Spiral: the elongated spiral board. Up one side, over the top, down the other side, a U-turn and up the middle to Finish.
   - Street: straight rows. It picks 4, 6 or 8 rows to fill the screen best.
   - "29": a curvy track shaped like the numerals 29.
+  - Classic (2 players only): the traditional rectangular board of four straight rows of 30. Each player has the two rows on their side, and pegs out along the outside row and back along the inside one, twice round, to the game hole at the starting end. On the second lap the lane's colour shows the lap under way, over a stronger shade marking the first lap done. Skunk lines cross the whole board at each end. Switching to 3 players moves the board to Spiral.
 - **One surface, made for the table:** the phone or tablet lies flat between players, who sit along its long edges. Phones stay in portrait with the game drawn sideways, while settings and the keyboard show upright in portrait. Tablets stay in landscape, with the game, settings and keyboard all the same way up. The whole screen is the board, with each lane tinted in its player's colour.
   - Each player's score and buttons sit at their edge of the screen, facing them, with players seated clockwise in turn order.
   - Every player's name, score and buttons are the same size. The size depends only on the screen, not on the board or the number of players.
@@ -28,6 +29,7 @@ Built with Expo (React Native + TypeScript), React Native Skia for the board, Re
     | --- | --- | --- |
     | Spiral | Long edges: player 1 at the bottom, player 2 at the top | Player 1 at the bottom, player 2 at the top, player 3 at the right short edge |
     | Street | As for the spiral | Player 1 at the bottom, the others at the short edges, or seated as for the spiral if that makes the board bigger (as on tablets) |
+    | Classic | As for the spiral, each beside their own track | Not offered |
     | 29 | Both players' controls are to the left of the upright 29: player 1's at the bottom, player 2's at the top, turned to face the top. Each takes two or three rows, whichever leaves room for a bigger board | As for the street board |
 
   - Seats at the short edges take one row on tablets. Phones are too narrow for that, so there they take two rows, above player 1's controls.

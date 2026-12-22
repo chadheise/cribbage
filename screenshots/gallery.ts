@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BOARD_STYLES } from '../src/board/geometry';
+import { boardStylesFor } from '../src/board/geometry';
 import { CLUSTER, controlSize } from '../src/ui/layout';
 import { DEVICES, isTurned, usable } from './devices';
 
@@ -21,7 +21,7 @@ export default function writeGallery() {
       button: Math.round(CLUSTER.button * size),
       seatRows,
       shots: [2, 3].flatMap((n) =>
-        BOARD_STYLES.map((b) => ({ id: `${d.id}-${b.value}-${n}p`, board: b.label, players: n })),
+        boardStylesFor(n).map((b) => ({ id: `${d.id}-${b.value}-${n}p`, board: b.label, players: n })),
       ).filter((s) => existsSync(join(__dirname, dir, `${s.id}.png`))),
     };
   });

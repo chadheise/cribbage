@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { boardStyleFor } from '../board/geometry';
 import * as logic from '../game/logic';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
@@ -31,7 +32,11 @@ export const useStore = create<Store>()(
         set((s) =>
           count === s.game.playerCount
             ? s
-            : { settings: { ...s.settings, playerCount: count }, game: logic.setPlayerCount(s.game, count) },
+            : {
+                // The classic board only holds two players.
+                settings: { ...s.settings, playerCount: count, boardStyle: boardStyleFor(s.settings.boardStyle, count) },
+                game: logic.setPlayerCount(s.game, count),
+              },
         ),
       setColor: (player, color) =>
         set((s) => {
@@ -65,6 +70,7 @@ export const useStore = create<Store>()(
         for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
           if (saved[key] !== undefined) (settings as Record<string, unknown>)[key] = saved[key];
         }
+        settings.boardStyle = boardStyleFor(settings.boardStyle, settings.playerCount);
         return {
           ...current,
           settings,

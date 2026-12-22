@@ -6,13 +6,21 @@
  */
 
 export type Pt = { x: number; y: number };
-export type BoardStyle = 'spiral' | 'serpentine' | 'twentynine';
+export type BoardStyle = 'spiral' | 'serpentine' | 'twentynine' | 'classic';
 
-export const BOARD_STYLES: { value: BoardStyle; label: string }[] = [
+export const BOARD_STYLES: { value: BoardStyle; label: string; twoPlayerOnly?: boolean }[] = [
   { value: 'spiral', label: 'Spiral' },
   { value: 'serpentine', label: 'Street' },
   { value: 'twentynine', label: '29' },
+  { value: 'classic', label: 'Classic', twoPlayerOnly: true },
 ];
+
+/** The boards on offer for a number of players. The classic board has room for two. */
+export const boardStylesFor = (players: number) => BOARD_STYLES.filter((b) => players === 2 || !b.twoPlayerOnly);
+
+/** The board to use: one that holds only two players gives way to the spiral. */
+export const boardStyleFor = (style: BoardStyle, players: number): BoardStyle =>
+  boardStylesFor(players).some((b) => b.value === style) ? style : 'spiral';
 
 const TRACK_HOLES = 120;
 const GROUP = 5;
@@ -38,21 +46,40 @@ export interface BoardGeometry {
   playerCount: number;
   width: number;
   height: number;
-  /** Width of the painted track band (stroke width of `trackPath`). */
+  /** Width of the painted track band (stroke width of each of `trackPaths`). */
   bandWidth: number;
-  /** Centre line of the track, for painting the band. */
-  trackPath: Pt[];
+  /** Centre line of each stretch of track, for painting the band. */
+  trackPaths: Pt[][];
+  /** A board drawn as a rectangle with rounded corners instead, as the classic board is. */
+  trackRect?: TrackRect;
+  /**
+   * Times round the track to 121. The classic board's 60-hole tracks are pegged twice, so the
+   * second lap uses the first lap's holes again.
+   */
+  laps: 1 | 2;
   /** holes[player][pos] for pos 1..120 (index 0 is the front start hole). */
   holes: Pt[][];
   /** startHoles[player] = [front start hole, back start hole]. */
   startHoles: [Pt, Pt][];
   finish: Pt;
-  /** Lane polyline from the front start hole to the finish, for the progress fill. */
+  /** Lane polyline from the front start hole round one lap, then to the finish, for the progress fill. */
   lanePaths: Pt[][];
-  /** Fraction (0..1) along lanePaths[player] of each position 0..121. */
+  /** Fraction (0..1) along lanePaths[player] of each position 0..121. On two laps it starts again at 61. */
   laneProgress: number[][];
-  /** Lines across the track at 60|61 and 90|91. */
+  /**
+   * Skunk lines across the track: the double line at 60|61, then the single at 90|91. On the
+   * classic board they cross the whole board at its two ends.
+   */
   skunkLines: [Pt, Pt][];
+}
+
+export interface TrackRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Corner radius. */
+  r: number;
 }
 
 interface Layout {
@@ -461,7 +488,114 @@ function build(style: BoardStyle, playerCount: number, layout: Layout): BoardGeo
     width: maxX - minX,
     height: maxY - minY,
     bandWidth: 2 * half,
-    trackPath: trackPath.map(shift),
+    trackPaths: [trackPath.map(shift)],
+    laps: 1,
+    holes: holes.map((h) => h.map(shift)),
+    startHoles: startHoles.map(([a, b]) => [shift(a), shift(b)]),
+    finish: shift(finish),
+    lanePaths: lanePaths.map((l) => l.map(shift)),
+    laneProgress,
+    skunkLines: skunkLines.map(([a, b]) => [shift(a), shift(b)]),
+  };
+}
+
+/**
+ * The classic two-player board: four straight rows of 30, two for each player. Each player
+ * pegs along the outside row of their own track, which is on their side of the board, and
+ * back along the inside row: 60 holes, twice round to 121. Both start at the same end, where
+ * the game hole sits between the tracks. Built lying lengthwise, with player 1's track at
+ * the bottom, nearest their controls.
+ */
+function classicBoard(): BoardGeometry {
+  const players = 2;
+  const ROW = TRACK_HOLES / 4;
+  const rowX = holeOffsets(ROW);
+  const end = rowX[ROW - 1];
+  const lane = LANE_SPACING / 2; // each row's distance from its track's centre line
+  // The two tracks share one board, a little further apart than their own rows.
+  const between = 2 * LANE_SPACING + 0.35; // from one track's centre line to the other's
+  const half = between / 2 + lane + 0.75;
+  const middle = between / 2;
+  const centreY = (player: number) => (player === 0 ? between : 0);
+  // The outside row is the one nearer the player's own edge of the board.
+  const rowY = (player: number, outside: boolean) => centreY(player) + (outside === (player === 0) ? lane : -lane);
+  const LINE = 1.2; // skunk lines stand this far beyond the end holes
+  const startX = -2 * LINE;
+  // A rectangle with rounded corners, with the skunk lines clear of its corners.
+  const CORNER = 1.1;
+  const left = startX - 1.2;
+  const right = end + LINE + 1.4;
+
+  // Out along the outside row, back along the inside one.
+  const lapHole = (player: number, i: number): Pt =>
+    i <= ROW ? { x: rowX[i - 1], y: rowY(player, true) } : { x: rowX[2 * ROW - i], y: rowY(player, false) };
+
+  // Straight out from the board's start end, between the two tracks.
+  const finish = { x: left - (TRACK_EDGE / 2 + FINISH_GAP + FINISH_RADIUS), y: middle };
+
+  const holes: Pt[][] = [];
+  const startHoles: [Pt, Pt][] = [];
+  const lanePaths: Pt[][] = [];
+  const laneProgress: number[][] = [];
+  const rect: TrackRect = { x: left, y: middle - half, width: right - left, height: 2 * half, r: CORNER };
+  // Across the whole board: the double line at the start end, the single at the far end.
+  const reach = half + SKUNK_OVERHANG;
+  const skunkLines: [Pt, Pt][] = [-LINE, end + LINE].map((x) => [
+    { x, y: middle - reach },
+    { x, y: middle + reach },
+  ]);
+  for (let p = 0; p < players; p++) {
+    const lap = Array.from({ length: 2 * ROW }, (_, i) => lapHole(p, i + 1));
+    holes.push([{ x: startX, y: rowY(p, true) }, ...lap, ...lap]);
+    startHoles.push([
+      { x: startX, y: rowY(p, true) },
+      { x: startX, y: rowY(p, false) },
+    ]);
+
+    // The lane turns round at the far end, inside the track's rounded tip.
+    const out = rowY(p, true);
+    const back = rowY(p, false);
+    const turn = { x: end, y: (out + back) / 2 };
+    const from = Math.atan2(out - turn.y, 0);
+    const lanePts = new PathBuilder()
+      .moveTo({ x: startX, y: out })
+      .lineTo({ x: end, y: out })
+      // Round the far side, through angle 0.
+      .arc(turn, lane, from, from + (back > out ? Math.PI : -Math.PI))
+      .lineTo({ x: rowX[0], y: back }).pts;
+    // Only the last point leads to the game hole, so the lane's tint can leave it off.
+    lanePaths.push([...lanePts, finish]);
+    const turnLength = Math.PI * lane;
+    const along = (i: number) => (i <= ROW ? rowX[i - 1] - startX : end - startX + turnLength + (end - rowX[2 * ROW - i]));
+    const lapLength = along(2 * ROW);
+    const total = lapLength + len(sub(finish, { x: rowX[0], y: back }));
+    const lapProgress = Array.from({ length: 2 * ROW }, (_, i) => along(i + 1) / total);
+    laneProgress.push([0, ...lapProgress, ...lapProgress, 1]);
+
+  }
+
+  const all = [
+    { x: left, y: rect.y },
+    { x: right, y: rect.y + rect.height },
+    // The game hole's whole pad, which stands out past the board.
+    { x: finish.x - FINISH_RADIUS, y: finish.y },
+    ...holes.flat(),
+  ];
+  const pad = 0.6 + TRACK_EDGE / 2;
+  const minX = Math.min(...all.map((q) => q.x)) - pad;
+  const minY = Math.min(...all.map((q) => q.y)) - pad;
+  const maxX = Math.max(...all.map((q) => q.x)) + pad;
+  const maxY = Math.max(...all.map((q) => q.y)) + pad;
+  const shift = (q: Pt): Pt => ({ x: q.x - minX, y: q.y - minY });
+  return {
+    style: 'classic',
+    playerCount: players,
+    width: maxX - minX,
+    height: maxY - minY,
+    bandWidth: 2 * half,
+    trackPaths: [],
+    trackRect: { ...rect, ...shift(rect) },
+    laps: 2,
     holes: holes.map((h) => h.map(shift)),
     startHoles: startHoles.map(([a, b]) => [shift(a), shift(b)]),
     finish: shift(finish),
@@ -483,7 +617,14 @@ export function rotateBoard(g: BoardGeometry): BoardGeometry {
     ...g,
     width: g.height,
     height: g.width,
-    trackPath: g.trackPath.map(r),
+    trackPaths: g.trackPaths.map((t) => t.map(r)),
+    trackRect: g.trackRect && {
+      ...g.trackRect,
+      x: g.height - g.trackRect.y - g.trackRect.height,
+      y: g.trackRect.x,
+      width: g.trackRect.height,
+      height: g.trackRect.width,
+    },
     holes: g.holes.map((h) => h.map(r)),
     startHoles: g.startHoles.map(([a, b]) => [r(a), r(b)]),
     finish: r(g.finish),
@@ -496,9 +637,12 @@ export function rotateBoard(g: BoardGeometry): BoardGeometry {
  * Builds the board for a style and player count, shaped for a space with the given
  * aspect ratio (width / height): the spiral lies lengthwise along the longer side and the
  * street layout picks the row count that draws the largest board. The 29 stays upright
- * unless `anyWayUp` (a phone lying flat on a table has no "up").
+ * unless `anyWayUp` (a phone lying flat on a table has no "up"). The classic board always lies
+ * lengthwise, between its two players, and with three players the spiral stands in for it.
  */
 export function createBoard(style: BoardStyle, playerCount: number, aspect = 1, anyWayUp = false): BoardGeometry {
+  style = boardStyleFor(style, playerCount);
+  if (style === 'classic') return classicBoard();
   if (style === 'twentynine') {
     const g = build(style, playerCount, twentyNineLayout(playerCount));
     return anyWayUp && aspect < 1 ? rotateBoard(g) : g;
@@ -529,15 +673,19 @@ export function pegPoint(g: BoardGeometry, player: number, pos: number, peg: 'fr
   return lerp(pointAt(i), pointAt(i + 1), t);
 }
 
-/** Nearest position (0..121) on a player's lane to a point, and its distance. */
-export function nearestPosition(g: BoardGeometry, player: number, q: Pt, peg: 'front' | 'back') {
+/**
+ * Nearest position (0..121) on a player's lane to a point, and its distance. Where one hole
+ * stands for two positions, as on the classic board's second lap, it's the one nearer `near`.
+ */
+export function nearestPosition(g: BoardGeometry, player: number, q: Pt, peg: 'front' | 'back', near = 0) {
   let best = 0;
   let bestD = Infinity;
   for (let pos = 0; pos <= 121; pos++) {
     const p = pegPoint(g, player, pos, peg);
     const d = Math.hypot(p.x - q.x, p.y - q.y);
-    if (d < bestD) {
-      bestD = d;
+    const same = Math.abs(d - bestD) < 1e-6;
+    if (d < bestD - 1e-6 || (same && Math.abs(pos - near) < Math.abs(best - near))) {
+      bestD = Math.min(d, bestD);
       best = pos;
     }
   }

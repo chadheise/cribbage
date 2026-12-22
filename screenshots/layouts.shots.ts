@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { BOARD_STYLES, fitScale, type BoardStyle } from '../src/board/geometry';
+import { boardStylesFor, fitScale, type BoardStyle } from '../src/board/geometry';
 import { createGame } from '../src/game/logic';
 import { DEFAULT_SETTINGS } from '../src/state/settings';
 import { computeLayout } from '../src/ui/layout';
@@ -72,6 +72,17 @@ test('resets the player names from settings', async ({ page }) => {
   await expect(page.getByPlaceholder('Blue (optional name)')).toHaveValue('');
   await expect(page.getByLabel('Red score 104')).toBeAttached();
   await expect(reset).toBeHidden();
+});
+
+test('offers the classic board only for two players', async ({ page }) => {
+  await openGame(page, DEVICES[0], 'classic', 2);
+  await page.getByLabel('Settings').click();
+  await expect(page.getByRole('radio', { name: 'Classic' })).toBeChecked();
+  await page.getByRole('radio', { name: '3 players' }).click();
+  await expect(page.getByRole('radio', { name: 'Classic' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Spiral' })).toBeChecked();
+  await page.getByRole('radio', { name: '2 players' }).click();
+  await expect(page.getByRole('radio', { name: 'Classic' })).not.toBeChecked();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -149,8 +160,8 @@ for (const device of DEVICES) {
     });
   }
 
-  for (const { value: style } of BOARD_STYLES) {
-    for (const players of [2, 3] as const) {
+  for (const players of [2, 3] as const) {
+    for (const { value: style } of boardStylesFor(players)) {
       const name = `${device.id}-${style}-${players}p`;
       test(name, async ({ page }) => {
         await openGame(page, device, style, players);

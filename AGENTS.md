@@ -28,7 +28,7 @@ Run lint and typecheck before declaring any task done.
 Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and settings open in a modal.
 
 - `src/game/logic.ts`: pure scoring rules (pegs, bursts, leap-frog, undo, wins). Unit tested.
-- `src/board/geometry.ts`: board layouts (spiral, street, 29) as pure geometry in board units. Unit tested.
+- `src/board/geometry.ts`: board layouts (spiral, street, 29, and the two-player classic board, pegged twice round) as pure geometry in board units. Unit tested.
 - `src/state/`: Zustand store persisted to AsyncStorage, plus settings types.
 - `src/ui/layout.ts`: pure function choosing which screen edges hold the player controls (unit tested). One control size per screen, shared by every player, board and player count. The device lies flat between players, held in portrait on phones and landscape on tablets (`App.tsx`). Layouts are worked out wider than tall, and on a portrait screen `GameScreen` turns the game a quarter turn to fit; settings is never turned, and the win banner faces the winner.
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.

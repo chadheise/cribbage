@@ -114,7 +114,7 @@ Description (4,000 characters maximum):
 > • Two pegs each, which leap-frog as you score
 > • Tap to add points, or drag a peg along the track
 > • Undo and redo for each player
-> • Three boards: the classic spiral, straight rows and a track shaped like the number 29
+> • Four boards: a spiral, straight rows, a track shaped like the number 29, and the classic four-row board for two players
 > • Skunks and double skunks called out, with a running tally of wins
 > • A crib marker that passes around the table
 > • Light and dark appearance
