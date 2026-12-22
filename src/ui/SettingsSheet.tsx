@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getAppIcon, setAppIcon, type AppIcon } from '../../modules/app-icon';
 import { BOARD_STYLES } from '../board/geometry';
 import { colorName, PEG_COLORS, type ThemePref } from '../state/settings';
 import { useStore } from '../state/store';
@@ -12,6 +13,18 @@ const THEMES: { value: ThemePref; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
+
+const ICONS: { value: AppIcon; label: string }[] = [
+  { value: 'system', label: 'Automatic' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+// Small copies of each icon, drawn by scripts/generate-brand.mjs.
+const ICON_PREVIEWS = {
+  light: require('../../assets/icon-preview-light.png'),
+  dark: require('../../assets/icon-preview-dark.png'),
+};
 
 const SITE = 'www.nibblybits.dev';
 const PRIVACY_URL = 'https://nibblybits.dev/cribbageboard/privacy/';
@@ -34,6 +47,19 @@ export function SettingsSheet({ onClose, theme }: Props) {
   const gameStarted = useStore((s) => s.game.pegs.some((p) => p.front > 0));
   const { updateSettings, setPlayerCount, setColor, newGame, resetWins } = useStore.getState();
   const insets = useSafeAreaInsets();
+  const [appIcon, setAppIconState] = useState<AppIcon | null>(null);
+
+  // The home screen icon is the system's to remember, so it's read back each time.
+  useEffect(() => {
+    getAppIcon()
+      .then(setAppIconState)
+      .catch(() => {});
+  }, []);
+  const chooseIcon = (icon: AppIcon) => {
+    const before = appIcon;
+    setAppIconState(icon);
+    setAppIcon(icon).catch(() => setAppIconState(before));
+  };
 
   // Android's back button or gesture closes the dialog, not the app.
   useEffect(() => {
@@ -142,15 +168,6 @@ export function SettingsSheet({ onClose, theme }: Props) {
             />
           </Section>
 
-          <Section title="Appearance" theme={theme}>
-            <Segmented
-              theme={theme}
-              value={settings.theme}
-              options={THEMES}
-              onChange={(t) => updateSettings({ theme: t })}
-            />
-          </Section>
-
           <Section title="Game" theme={theme}>
             <ConfirmButton
               theme={theme}
@@ -172,6 +189,47 @@ export function SettingsSheet({ onClose, theme }: Props) {
               onConfirm={resetWins}
             />
           </Section>
+
+          <Section title="Appearance" theme={theme}>
+            <Segmented
+              theme={theme}
+              value={settings.theme}
+              options={THEMES}
+              onChange={(t) => updateSettings({ theme: t })}
+            />
+          </Section>
+
+          {appIcon && (
+            <Section title="App icon" theme={theme}>
+              <Segmented theme={theme} value={appIcon} options={ICONS} onChange={chooseIcon} />
+              {/* What each choice looks like, under its option. */}
+              <View style={styles.iconPreviews}>
+                {ICONS.map(({ value, label }) => (
+                  <Pressable
+                    key={value}
+                    onPress={() => chooseIcon(value)}
+                    accessibilityRole="image"
+                    accessibilityLabel={`${label} app icon`}
+                    style={styles.iconPreviewCell}
+                  >
+                    <View style={[styles.iconRing, { borderColor: value === appIcon ? theme.text : 'transparent' }]}>
+                      {value === 'system' ? (
+                        // The Home Screen's own setting picks light or dark, and the app can't read it.
+                        <View style={[styles.iconPreview, styles.systemPreview, { backgroundColor: theme.surfaceAlt }]}>
+                          <Ionicons name="phone-portrait-outline" size={30} color={theme.muted} />
+                        </View>
+                      ) : (
+                        <Image source={ICON_PREVIEWS[value]} style={styles.iconPreview} />
+                      )}
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={[styles.hint, { color: theme.muted }]}>
+                Automatic uses the icon style set on your Home Screen.
+              </Text>
+            </Section>
+          )}
 
           <Section title="About" theme={theme}>
             <Pressable
@@ -321,6 +379,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   segmentText: { fontSize: 13, fontWeight: '600' },
+  iconPreviews: { flexDirection: 'row', paddingHorizontal: 3 },
+  iconPreviewCell: { flex: 1, alignItems: 'center' },
+  // The corner of an iOS app icon, near enough.
+  iconRing: { borderWidth: 2, borderRadius: 18, padding: 2 },
+  iconPreview: { width: 60, height: 60, borderRadius: 14 },
+  systemPreview: { alignItems: 'center', justifyContent: 'center' },
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   actionText: { fontSize: 16, fontWeight: '600' },
   linkText: { flex: 1 },

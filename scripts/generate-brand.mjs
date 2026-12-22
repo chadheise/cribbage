@@ -2,8 +2,8 @@
  * Draws the logo and renders every icon the app needs. Run `npm run brand` after editing.
  * Needs Google Chrome to rasterise; set CHROME to its path if it isn't found.
  *
- * The mark is a "C" made of cribbage track, with red and blue racing round it to the game
- * hole in the middle. Wordmark outlines (wordmark.json) are from Fredoka SemiBold, SIL OFL.
+ * The mark is a "C" made of the app's cribbage track, with red and blue pegs racing round it to
+ * the game hole in the middle. Wordmark outlines (wordmark.json) are from Fredoka SemiBold, SIL OFL.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,15 +22,24 @@ if (!chrome) throw new Error('Google Chrome not found. Set CHROME to its path.')
 
 // The app's own colours: the light and dark themes in src/ui/theme.ts, and the first two pegs
 // in src/state/settings.ts. Android's icon background is also set in app.json.
+// tint and fill are laneTint and fillOpacity; rim is the peg outline in Board.tsx.
 const PEGS = { red: '#D64545', blue: '#3A7BD5' };
-const LIGHT = { ...PEGS, bg: '#E6CB9F', track: '#FCF5E8', edge: '#A27A4C', hole: '#4A3522' };
-const DARK = { ...PEGS, bg: '#1C1510', track: '#A08A72', edge: '#CDB497', hole: '#0B0806' };
+const LIGHT = { ...PEGS, bg: '#E6CB9F', track: '#FCF5E8', edge: '#A27A4C', hole: '#4A3522', tint: 0.22, fill: 0.95, rim: 'rgba(255,255,255,0.75)' };
+const DARK = { ...PEGS, bg: '#1C1510', track: '#A08A72', edge: '#CDB497', hole: '#0B0806', tint: 0.3, fill: 1, rim: 'rgba(255,255,255,0.55)' };
 
 // ---------- the mark, in a 1024 box ----------
+// A piece of the app's board bent into a C, drawn to its proportions (src/board/geometry.ts
+// and src/ui/Board.tsx): one board unit is U pixels here.
 const C = 512;
-const OUTER = 342;
-const INNER = 228;
-const MID = (OUTER + INNER) / 2;
+const U = 91.2;
+const LANE = 1.25 * U; // LANE_SPACING
+const MID = 285;
+const OUTER = MID + LANE / 2;
+const INNER = MID - LANE / 2;
+const BAND = 2 * (LANE / 2 + 0.75 * U); // bandWidth for two players
+const EDGE = 0.35 * U; // TRACK_EDGE
+const HOLE = 0.3 * U; // HOLE_RADIUS
+const PEG = 0.46 * U; // PEG_RADIUS
 const START = -46; // degrees; the track runs anticlockwise from upper right to lower right
 const SWEEP = 268;
 
@@ -38,45 +47,58 @@ const point = (r, t) => {
   const a = ((START - SWEEP * t) * Math.PI) / 180;
   return [C + r * Math.cos(a), C + r * Math.sin(a)].map((v) => +v.toFixed(2));
 };
-const arc = (r, t, width, color) => {
+const arc = (r, t, width, color, opacity = 1) => {
   const [x0, y0] = point(r, 0);
   const [x1, y1] = point(r, t);
   const large = SWEEP * t > 180 ? 1 : 0;
-  return `<path d="M${x0} ${y0}A${r} ${r} 0 ${large} 0 ${x1} ${y1}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+  const fade = opacity < 1 ? ` opacity="${opacity}"` : '';
+  return `<path d="M${x0} ${y0}A${r} ${r} 0 ${large} 0 ${x1} ${y1}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${fade}/>`;
 };
-const dot = ([x, y], r, color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+const dot = ([x, y], r, color, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"${extra}/>`;
 
-// Holes line up across the two lanes, as on the app's board.
-const HOLES = 9;
-const RED_AT = 6;
-const BLUE_AT = 4;
+// Two groups of five holes, lined up across the lanes as on the board's curves.
+const SPOTS = [0, 1, 2, 3, 4, 5.7, 6.7, 7.7, 8.7, 9.7].map((s) => s / 9.7);
+// Each player's back and front peg, by hole. Their lane is coloured up to the front peg.
+const RED = [5, 8];
+const BLUE = [2, 6];
 
-const lanes = (red, blue) => arc(OUTER, RED_AT / (HOLES - 1), 92, red) + arc(INNER, BLUE_AT / (HOLES - 1), 92, blue);
-const holes = (color) => {
+const lanes = ({ red, blue, tint, fill }) =>
+  arc(OUTER, 1, 1.1 * U, red, tint) +
+  arc(INNER, 1, 1.1 * U, blue, tint) +
+  arc(OUTER, SPOTS[RED[1]], U, red, fill) +
+  arc(INNER, SPOTS[BLUE[1]], U, blue, fill);
+const holes = (color, skip = true) => {
   let out = '';
-  for (let i = 0; i < HOLES; i++) {
-    if (i !== RED_AT) out += dot(point(OUTER, i / (HOLES - 1)), 23, color);
-    if (i !== BLUE_AT) out += dot(point(INNER, i / (HOLES - 1)), 23, color);
-  }
-  return out + dot([C, C], 34, color);
+  SPOTS.forEach((t, i) => {
+    if (!skip || !RED.includes(i)) out += dot(point(OUTER, t), HOLE, color);
+    if (!skip || !BLUE.includes(i)) out += dot(point(INNER, t), HOLE, color);
+  });
+  return out;
 };
-const peg = (p, color, rim) => dot(p, 54, rim) + dot(p, 40, color);
-const pegs = (red, blue, rim) =>
-  peg(point(OUTER, RED_AT / (HOLES - 1)), red, rim) + peg(point(INNER, BLUE_AT / (HOLES - 1)), blue, rim);
+/** The game hole's own pad, in the middle of the C. */
+const finish = ({ track, edge, hole }) =>
+  dot([C, C], 0.95 * U, track, ` stroke="${edge}" stroke-width="${0.12 * U}"`) + dot([C, C], 0.55 * U, hole);
+const pegAt = ([x, y], color, rim) =>
+  dot([x, y + 0.12 * U], PEG, '#000', ' opacity="0.35"') +
+  dot([x, y], PEG, color, ` stroke="${rim}" stroke-width="${0.09 * U}"`);
+const pegs = ({ red, blue, rim }) =>
+  [...RED.map((i) => pegAt(point(OUTER, SPOTS[i]), red, rim)), ...BLUE.map((i) => pegAt(point(INNER, SPOTS[i]), blue, rim))].join('');
 
 /** The line round the track, as on the app's board. Goes under the mark. */
-const outline = (color) => arc(MID, 1, 262, color) + dot([C, C], 90, color);
-const mark = ({ red, blue, track, hole, edge }, { detail = true, edged = true } = {}) =>
-  (edged ? outline(edge) : '') +
-  arc(MID, 1, 238, track) +
-  dot([C, C], 78, track) +
-  lanes(red, blue) +
-  (detail ? holes(hole) + pegs(red, blue, track) : dot([C, C], 36, hole));
+const outline = (color) => arc(MID, 1, BAND + EDGE, color);
+const mark = (theme, { detail = true, edged = true } = {}) =>
+  (edged ? outline(theme.edge) : '') +
+  arc(MID, 1, BAND, theme.track) +
+  lanes(theme) +
+  (detail ? holes(theme.hole) + pegs(theme) + finish(theme) : dot([C, C], 0.95 * U, theme.track) + dot([C, C], 0.55 * U, theme.hole));
 
 /** One colour, shape only: Android recolours it from its alpha channel. */
 const silhouette = (color) =>
-  `<mask id="m"><rect width="1024" height="1024" fill="#000"/>${arc(MID, 1, 238, '#fff')}${dot([C, C], 78, '#fff')}` +
-  `${holes('#000')}${pegs('#fff', '#fff', '#000')}</mask><rect width="1024" height="1024" fill="${color}" mask="url(#m)"/>`;
+  `<mask id="m"><rect width="1024" height="1024" fill="#000"/>${arc(MID, 1, BAND, '#fff')}` +
+  `${holes('#000', false)}${dot([C, C], 0.95 * U, '#fff')}${dot([C, C], 0.55 * U, '#000')}` +
+  `${[...RED.map((i) => point(OUTER, SPOTS[i])), ...BLUE.map((i) => point(INNER, SPOTS[i]))]
+    .map((p) => dot(p, PEG + 0.09 * U, '#000') + dot(p, PEG - 0.04 * U, '#fff'))
+    .join('')}</mask><rect width="1024" height="1024" fill="${color}" mask="url(#m)"/>`;
 
 // ---------- compositions ----------
 const svg = (body, w = 1024, h = 1024, box = `0 0 ${w} ${h}`) =>
@@ -87,7 +109,7 @@ const place = (scale, body, dx = 14) =>
 const ground = (color, rx = 0) => `<rect width="1024" height="1024" rx="${rx}" fill="${color}"/>`;
 
 // iOS colours this one itself, from its shades of gray.
-const GRAY = { bg: '#1A1A1A', red: '#8C8C8C', blue: '#5A5A5A', track: '#FFFFFF', edge: '#FFFFFF', hole: '#1A1A1A' };
+const GRAY = { ...LIGHT, bg: '#1A1A1A', red: '#8C8C8C', blue: '#5A5A5A', track: '#FFFFFF', edge: '#FFFFFF', hole: '#1A1A1A', tint: 0.35, fill: 1 };
 
 const word = (name, size, x, y, color) =>
   `<path transform="translate(${x} ${y}) scale(${size / 1000})" d="${words[name].d}" fill="${color}"/>`;
@@ -110,6 +132,8 @@ const vectors = {
 
 // Android shows at least the middle 66/108 of each layer: a circle 626 across here.
 const ANDROID = 0.68;
+const lightIcon = ground(LIGHT.bg) + place(0.98, mark(LIGHT));
+const darkIcon = ground(DARK.bg) + place(0.98, mark(DARK));
 const rasters = {
   'icon.png': [svg(ground(LIGHT.bg) + place(0.98, mark(LIGHT))), 1024],
   'icon-dark.png': [svg(ground(DARK.bg) + place(0.98, mark(DARK))), 1024],
@@ -120,6 +144,9 @@ const rasters = {
   'splash-icon-dark.png': [svg(mark(DARK)), 1024, true],
   'favicon.png': [svg(ground(LIGHT.bg, 220) + place(1.06, mark(LIGHT, { detail: false }))), 64, true],
   'play-store-icon.png': [svg(ground(LIGHT.bg) + place(0.98, mark(LIGHT))), 512],
+  // Small copies for the App icon choice in settings.
+  'icon-preview-light.png': [svg(lightIcon), 192],
+  'icon-preview-dark.png': [svg(darkIcon), 192],
 };
 
 // ---------- output ----------

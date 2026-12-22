@@ -161,7 +161,7 @@ To add a board layout, write a function in `geometry.ts` that returns a centre l
 
 ## Logo and icons
 
-The logo is a "C" made of cribbage track, with red and blue racing round it to the game hole. [scripts/generate-brand.mjs](scripts/generate-brand.mjs) draws it and renders every icon, so edit that script rather than the images, then run:
+The logo is a "C" made of the app's own cribbage track, drawn to the board's proportions and colours: red and blue pegs race round it to the game hole, each lane coloured up to its front peg and faintly tinted ahead. There are light, dark and tinted versions. On iOS, **Settings → App icon** can keep the home screen icon light or dark; **Automatic** uses the icon style set on the Home Screen, which can be light, dark or automatic. [scripts/generate-brand.mjs](scripts/generate-brand.mjs) draws it and renders every icon, so edit that script rather than the images, then run:
 
 ```bash
 npm run brand        # needs Google Chrome

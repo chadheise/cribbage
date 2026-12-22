@@ -36,6 +36,7 @@
     "plugins": [
       "expo-screen-orientation",
       "./plugins/with-game-category",
+      "./plugins/with-alternate-icons",
       [
         "expo-splash-screen",
         {

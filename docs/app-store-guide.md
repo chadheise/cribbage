@@ -57,6 +57,7 @@ Pace Calc already uses your Expo account, `chadheise`. This app needs its own pr
 
 - [ ] Follow [the README](../README.md#on-your-own-iphone-or-ipad-with-a-free-apple-id) to install a Release build on an iPhone and an iPad. Regenerate `ios/` first with `npx expo prebuild --platform ios`, because the orientation settings have changed, then check the signing team in Xcode.
 - [ ] On both, check the icon, splash screen, light and dark mode, and the two links in Settings.
+- [ ] On both, try each choice in **Settings → App icon**. iOS shows a notice each time; check the home screen icon changes, and that **Automatic** follows the Home Screen's icon style.
 - [ ] On the iPad, open the app while holding it upright. It should start in portrait, then stay in landscape once you turn it. Before iPadOS 26, the screen keeps turning with the iPad. Apple may review the app on an iPad.
 - [ ] The app no longer requires the full screen on iPad, so also try it in a smaller window or beside another app.
 

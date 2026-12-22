@@ -33,10 +33,11 @@ Single-screen app, no router: `App.tsx` renders `src/ui/GameScreen.tsx`, and set
 - `src/ui/layout.ts`: pure function choosing which screen edges hold the player controls (unit tested). One control size per screen, shared by every player, board and player count. The device lies flat between players, held in portrait on phones and landscape on tablets (`App.tsx`). Layouts are worked out wider than tall, and on a portrait screen `GameScreen` turns the game a quarter turn to fit; settings is never turned, and the win banner faces the winner.
 - `src/ui/`: React Native components; the board is drawn with React Native Skia.
 - `modules/orientation-lock/`: local Expo module (iOS) that stops the screen turning on iOS 26+, where `lockAsync` is no longer binding. Keep `ios.requireFullScreen` off: with it, iOS 27 puts the keyboard at right angles to the game on an iPad held upright. After changing it, run `npx pod-install`.
+- `modules/app-icon/` and `plugins/with-alternate-icons.js`: on iOS, settings can keep the home screen icon light or dark instead of following the system. The plugin adds the two alternate icons from `assets/icon.png` and `assets/icon-dark.png`; elsewhere the choice is hidden.
 - `plugins/with-game-category.js`: config plugin declaring the Android app a game, because Android 16+ tablets ignore the orientation lock of anything else.
 - `src/platform/register*.ts`: app entry; the web variant loads Skia's CanvasKit first.
 - `screenshots/`: Playwright screenshot tests of every board, player count and screen size (`npm run test:layouts`). After an intended layout change, run `npm run test:layouts:update` and look over the new images.
-- `scripts/generate-brand.mjs`: draws the logo and renders all icons in `assets/` (`npm run brand`). Never edit those images by hand.
+- `scripts/generate-brand.mjs`: draws the logo and renders all icons in `assets/` (`npm run brand`), drawn to the board's proportions and colours from `src/board/geometry.ts` and `src/ui/theme.ts`, so keep them in step. Never edit those images by hand.
 - `scripts/store-screenshots.mjs`: takes the App Store screenshots in `docs/app-store-screenshots/`. Release steps are in `docs/app-store-guide.md`.
 - `assets/nibbly-bits*.png`: the Nibbly Bits logo, copied from the `nibblybits` website repository.
 
